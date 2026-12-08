@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import TodayPanel from '../components/TodayPanel';
 import type { HabitsStore } from '../hooks/useHabits';
-import { greetingFor, longDate, plural, pluralDays } from '../lib/dates';
+import { greetingIn, longDate, plural, pluralDays } from '../lib/dates';
 import { hrefFor } from '../lib/router';
 
 interface SkyPageProps {
@@ -62,13 +62,19 @@ function Figure({ index, label, value, suffix }: FigureProps) {
 }
 
 export default function SkyPage({ store }: SkyPageProps) {
-  const [greeting, setGreeting] = useState(() => greetingFor(new Date().getHours()));
+  const timeZone = store.timeZone;
+  const [greeting, setGreeting] = useState(() => greetingIn(timeZone));
   const [composerSignal, setComposerSignal] = useState(0);
 
+  // Read the time of day in the app's zone (the one the server dates arrive in),
+  // not the machine clock, and re-read it every minute so a page left open still
+  // rolls over at 05:00, 12:00 and 18:00 — including across a DST switch.
   useEffect(() => {
-    const timer = setInterval(() => setGreeting(greetingFor(new Date().getHours())), 60_000);
+    const tick = () => setGreeting(greetingIn(timeZone));
+    tick();
+    const timer = setInterval(tick, 60_000);
     return () => clearInterval(timer);
-  }, []);
+  }, [timeZone]);
 
   // "N" opens the new-star composer from anywhere on the page, unless the
   // keystroke belongs to a field or a browser shortcut.

@@ -1,7 +1,10 @@
 /**
- * Calendar helpers. The server owns "what day is it in the user's zone" — the
- * client only formats the `YYYY-MM-DD` civil dates it receives, so nothing here
- * ever re-derives a day from a machine clock.
+ * Calendar helpers.
+ *
+ * The server owns "what day is it in the user's zone" — the client only formats
+ * the `YYYY-MM-DD` civil dates it receives. The one thing read off a clock here
+ * is the time of day for the greeting, and it is read in the app's zone
+ * (`hourIn`), never in the machine's zone.
  */
 
 const MONTHS = [
@@ -75,6 +78,34 @@ export function greetingFor(hour: number): string {
   if (hour < 12) return 'Good morning';
   if (hour < 18) return 'Good afternoon';
   return 'Good evening';
+}
+
+/**
+ * The hour (0–23) at `instant` in `timeZone`.
+ *
+ * Deliberately zone-explicit: the greeting has to agree with the civil date the
+ * server sent, so it is read off the app's zone rather than the machine clock.
+ * `h23` keeps midnight at 00 instead of 24.
+ */
+export function hourIn(timeZone: string, instant: Date = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(instant);
+    const hour = parts.find((part) => part.type === 'hour')?.value;
+    const parsed = Number.parseInt(hour ?? '', 10);
+    return Number.isNaN(parsed) ? 0 : parsed % 24;
+  } catch {
+    // An unknown zone is a server bug; degrade to UTC instead of throwing in render.
+    return instant.getUTCHours();
+  }
+}
+
+/** The greeting for a moment, in the app's zone. */
+export function greetingIn(timeZone: string, instant: Date = new Date()): string {
+  return greetingFor(hourIn(timeZone, instant));
 }
 
 export function plural(count: number, one: string, many = `${one}s`): string {
