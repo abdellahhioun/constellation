@@ -99,8 +99,14 @@ export function updateHabit(db: Db, id: string, input: UpdateHabitInput): Habit 
 }
 
 export function deleteHabit(db: Db, id: string): boolean {
-  const result = db.prepare('DELETE FROM habits WHERE id = ?').run(id);
-  return result.changes > 0;
+  // Explicit child cleanup in one transaction: cascade covers fresh databases,
+  // this also covers files created before the FK clause existed — and never
+  // leaves orphaned history behind.
+  return db.transaction(() => {
+    db.prepare('DELETE FROM checkins WHERE habit_id = ?').run(id);
+    const result = db.prepare('DELETE FROM habits WHERE id = ?').run(id);
+    return result.changes > 0;
+  })();
 }
 
 export function checkInDates(

@@ -130,6 +130,22 @@ describe('habits CRUD', () => {
     expect(again.statusCode).toBe(404);
   });
 
+  it('deletes a habit with history even when foreign keys are not enforced', async () => {
+    const { app, db } = await makeTestApp();
+    const habit = await createHabit(app, 'Legacy star');
+    await checkIn(app, habit.id, { date: '2025-06-15' });
+    await checkIn(app, habit.id, { date: '2025-06-16' });
+
+    // A database file created before the FK clause existed behaves like this.
+    db.pragma('foreign_keys = OFF');
+
+    const deleted = await app.inject({ method: 'DELETE', url: `/api/habits/${habit.id}` });
+    expect(deleted.statusCode).toBe(204);
+
+    const orphans = db.prepare('SELECT COUNT(*) AS n FROM checkins').get() as { n: number };
+    expect(orphans.n).toBe(0);
+  });
+
   it('rejects an unknown timezone instead of inventing a calendar', async () => {
     const { app } = await makeTestApp();
     const response = await app.inject({ method: 'GET', url: '/api/habits?tz=Mars/Olympus' });

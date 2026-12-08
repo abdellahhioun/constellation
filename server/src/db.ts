@@ -37,6 +37,8 @@ export function createDb(file = ':memory:'): Db {
   const db = new Database(file);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // A burst of writes (bulk imports, rapid toggles) must wait, not throw SQLITE_BUSY.
+  db.pragma('busy_timeout = 5000');
   db.exec(SCHEMA);
   return db;
 }
