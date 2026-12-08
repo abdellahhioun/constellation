@@ -107,6 +107,22 @@ describe('computeStreak', () => {
       expect(leapGap.current).toBe(1);
       expect(leapGap.longest).toBe(1);
     });
+
+    it('counts a run across the 2026 Paris switches, year end and short February', () => {
+      // 2026-03-29 is 23 hours long and 2026-10-25 is 25 hours long in Europe/Paris.
+      expect(
+        computeStreak(['2026-03-27', '2026-03-28', '2026-03-29', '2026-03-30'], '2026-03-30')
+          .current,
+      ).toBe(4);
+      expect(
+        computeStreak(['2026-10-24', '2026-10-25', '2026-10-26'], '2026-10-26').current,
+      ).toBe(3);
+      expect(computeStreak(['2026-12-30', '2026-12-31', '2027-01-01'], '2027-01-01').current).toBe(
+        3,
+      );
+      // 2026 has 28 February, so these two are consecutive.
+      expect(computeStreak(['2026-02-28', '2026-03-01'], '2026-03-01').current).toBe(2);
+    });
   });
 
   it('rejects an impossible "today" instead of producing nonsense', () => {

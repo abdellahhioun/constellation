@@ -29,6 +29,13 @@ pnpm dev          # api on :5174, web on :5173 (proxied /api)
 is yours. Demo data is opt-in: run `SEED=true pnpm dev` the very first time to
 get six starter habits (it only seeds an empty database).
 
+**Timezone.** A day is the user's day: the web client sends `?tz=` (the browser's
+zone) and the server falls back to the machine's zone. `pnpm dev` and `pnpm start`
+therefore run in the OS zone on purpose — do not set `TZ` there, or a check-in at
+00:30 in Paris would land on the previous day. The server tests are the opposite
+case: they pin `TZ=UTC` in `server/package.json` so every instant in the suite is
+reproducible on any machine.
+
 ## Scripts
 
 | Command           | What it does                              |

@@ -96,6 +96,52 @@ describe('toLocalDate — the instant → civil date conversion', () => {
       expect(() => toLocalDate('2025-06-01T00:00:00Z', 'Mars/Olympus')).toThrow(/Invalid time zone/);
     });
   });
+
+  // The app's default zone is Europe/Paris and 2026 is the year it runs in, so the
+  // current year's switch dates get their own block instead of relying on 2025.
+  describe('Europe/Paris, 2026', () => {
+    it('starts summer time on 2026-03-29 (02:00 CET becomes 03:00 CEST)', () => {
+      expect(toLocalDate('2026-03-29T00:59:59.999Z', 'Europe/Paris')).toBe('2026-03-29');
+      expect(toLocalDate('2026-03-29T01:00:00.000Z', 'Europe/Paris')).toBe('2026-03-29');
+    });
+
+    it('ends summer time on 2026-10-25 (03:00 CEST becomes 02:00 CET)', () => {
+      // 02:30 local happens twice that morning; both belong to 2026-10-25.
+      expect(toLocalDate('2026-10-25T00:30:00.000Z', 'Europe/Paris')).toBe('2026-10-25');
+      expect(toLocalDate('2026-10-25T01:30:00.000Z', 'Europe/Paris')).toBe('2026-10-25');
+    });
+
+    it('moves local midnight by an hour across each 2026 switch', () => {
+      // 2026-03-29 is still CET (UTC+1): midnight is 23:00Z the day before.
+      expect(toLocalDate('2026-03-28T22:59:59.999Z', 'Europe/Paris')).toBe('2026-03-28');
+      expect(toLocalDate('2026-03-28T23:00:00.000Z', 'Europe/Paris')).toBe('2026-03-29');
+      // From 2026-03-30 it is CEST (UTC+2): midnight is 22:00Z the day before.
+      expect(toLocalDate('2026-03-29T21:59:59.999Z', 'Europe/Paris')).toBe('2026-03-29');
+      expect(toLocalDate('2026-03-29T22:00:00.000Z', 'Europe/Paris')).toBe('2026-03-30');
+      // Same shift in reverse around 2026-10-25 / 2026-10-26.
+      expect(toLocalDate('2026-10-24T21:59:59.999Z', 'Europe/Paris')).toBe('2026-10-24');
+      expect(toLocalDate('2026-10-24T22:00:00.000Z', 'Europe/Paris')).toBe('2026-10-25');
+      expect(toLocalDate('2026-10-25T22:59:59.999Z', 'Europe/Paris')).toBe('2026-10-25');
+      expect(toLocalDate('2026-10-25T23:00:00.000Z', 'Europe/Paris')).toBe('2026-10-26');
+    });
+
+    it('measures a 23-hour and a 25-hour local day in 2026', () => {
+      const springDay =
+        (Date.parse('2026-03-29T22:00:00Z') - Date.parse('2026-03-28T23:00:00Z')) / 3_600_000;
+      const autumnDay =
+        (Date.parse('2026-10-25T23:00:00Z') - Date.parse('2026-10-24T22:00:00Z')) / 3_600_000;
+      expect(springDay).toBe(23);
+      expect(autumnDay).toBe(25);
+    });
+
+    it('rolls over the 2026 month and year ends at the right instant', () => {
+      // 2026 is not a leap year: February has 28 days.
+      expect(toLocalDate('2026-02-28T22:59:59.999Z', 'Europe/Paris')).toBe('2026-02-28');
+      expect(toLocalDate('2026-02-28T23:00:00.000Z', 'Europe/Paris')).toBe('2026-03-01');
+      expect(toLocalDate('2026-12-31T22:59:59.999Z', 'Europe/Paris')).toBe('2026-12-31');
+      expect(toLocalDate('2026-12-31T23:00:00.000Z', 'Europe/Paris')).toBe('2027-01-01');
+    });
+  });
 });
 
 describe('calendar arithmetic', () => {
@@ -126,6 +172,18 @@ describe('calendar arithmetic', () => {
     expect(addDays('2025-12-31', 1)).toBe('2026-01-01');
     expect(addDays('2026-01-01', -1)).toBe('2025-12-31');
     expect(diffDays('2025-12-31', '2026-01-01')).toBe(1);
+  });
+
+  it('adds days across the 2026 Paris switches', () => {
+    expect(addDays('2026-03-28', 1)).toBe('2026-03-29');
+    expect(addDays('2026-03-29', 1)).toBe('2026-03-30');
+    expect(addDays('2026-10-24', 1)).toBe('2026-10-25');
+    expect(addDays('2026-10-25', 1)).toBe('2026-10-26');
+    expect(diffDays('2026-03-28', '2026-03-30')).toBe(2);
+    expect(diffDays('2026-10-24', '2026-10-26')).toBe(2);
+    // 2026 is not a leap year.
+    expect(addDays('2026-02-28', 1)).toBe('2026-03-01');
+    expect(diffDays('2026-02-28', '2026-03-01')).toBe(1);
   });
 
   it('handles leap days', () => {
