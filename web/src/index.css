@@ -1,23 +1,34 @@
 @import 'tailwindcss';
 
+/*
+ * Nocturne — an almanac for the night sky.
+ * Warm vellum ink on deep indigo, gold-leaf accents, hairlines and grain.
+ */
 @theme {
-  --color-ink: #07070f;
-  --color-night: #0b0a16;
-  --color-indigo: #141227;
-  --color-parchment: #f2ebdd;
-  --color-ash: #9a94a8;
-  --color-gold: #e7c48d;
-  --color-sage: #a8c3a0;
-  --color-rose: #d79aa6;
-  --color-sky: #93b4da;
-  --color-lilac: #b49cd2;
-  --color-ember: #e0b276;
+  --color-ink: #05040b;
+  --color-night: #080714;
+  --color-indigo: #100e22;
+  --color-indigo-lift: #181430;
+  --color-parchment: #f6efe2;
+  --color-vellum: #ded4c0;
+  --color-ash: #958da2;
+  --color-gold: #e6c088;
+  --color-gold-bright: #f5dcae;
+  --color-sage: #a9c4a1;
+  --color-rose: #d99da8;
+  --color-sky: #9dbbdd;
+  --color-lilac: #b8a1d4;
+  --color-ember: #e3b47c;
+
+  --color-hairline: rgba(246, 239, 226, 0.1);
+  --color-hairline-strong: rgba(246, 239, 226, 0.18);
 
   --font-display: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
 
-  --radius-panel: 24px;
-  --radius-row: 14px;
+  --radius-panel: 26px;
+  --radius-row: 15px;
 
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1.2);
@@ -31,14 +42,39 @@
   body {
     margin: 0;
     min-height: 100svh;
-    background: var(--color-ink);
+    background-color: var(--color-ink);
     color: var(--color-parchment);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.5;
-    letter-spacing: -0.01em;
+    font-size: 15px;
+    line-height: 1.55;
+    letter-spacing: -0.008em;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* The plate: a cold glow high left, a warm ember low right, then dark. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(70% 55% at 18% 8%, rgba(86, 74, 148, 0.24), transparent 72%),
+      radial-gradient(52% 44% at 88% 88%, rgba(150, 92, 52, 0.16), transparent 76%),
+      radial-gradient(120% 90% at 50% 120%, rgba(20, 16, 44, 0.9), transparent 70%);
+  }
+
+  /* Paper grain, kept faint enough to read as texture, not noise. */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0.05;
+    mix-blend-mode: soft-light;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
   }
 
   h1,
@@ -46,18 +82,24 @@
   h3 {
     font-family: var(--font-display);
     font-weight: 400;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
     margin: 0;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
   }
 
   ::selection {
-    background: rgba(231, 196, 141, 0.26);
+    background: rgba(230, 192, 136, 0.28);
+    color: var(--color-parchment);
   }
 
   :focus-visible {
     outline: 2px solid var(--color-gold);
     outline-offset: 3px;
-    border-radius: 8px;
+    border-radius: 10px;
   }
 
   button {
@@ -70,38 +112,70 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(238, 233, 255, 0.16) transparent;
+    scrollbar-color: rgba(246, 239, 226, 0.14) transparent;
   }
 }
 
 @layer components {
   .glass {
-    background: linear-gradient(180deg, rgba(236, 232, 255, 0.075), rgba(236, 232, 255, 0.035));
-    border: 1px solid rgba(238, 233, 255, 0.1);
+    background: linear-gradient(168deg, rgba(34, 28, 62, 0.66), rgba(9, 7, 20, 0.82));
+    border: 1px solid rgba(246, 239, 226, 0.09);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 24px 80px rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(18px) saturate(120%);
-    -webkit-backdrop-filter: blur(18px) saturate(120%);
+      inset 0 1px 0 rgba(255, 246, 224, 0.09),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.2),
+      0 34px 90px -28px rgba(0, 0, 0, 0.86);
+    backdrop-filter: blur(22px) saturate(135%);
+    -webkit-backdrop-filter: blur(22px) saturate(135%);
   }
 
+  /* Small caps metadata: mono keeps numbers and labels on one rhythm. */
   .label {
-    font-size: 11px;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
     line-height: 1;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: var(--color-ash);
+    color: rgba(246, 239, 226, 0.6);
+  }
+
+  .label-ink {
+    color: rgba(246, 239, 226, 0.82);
   }
 
   .numeral {
     font-family: var(--font-display);
     font-variant-numeric: tabular-nums lining-nums;
-    font-weight: 400;
     font-feature-settings: 'tnum' 1;
+    font-weight: 400;
+    letter-spacing: -0.02em;
   }
 
-  .hairline {
-    border-color: rgba(238, 233, 255, 0.1);
+  .display {
+    font-family: var(--font-display);
+    font-variation-settings: 'SOFT' 0, 'WONK' 1;
+  }
+
+  /* A hairline that fades at both ends — the almanac's ruling. */
+  .rule {
+    height: 1px;
+    border: 0;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgba(246, 239, 226, 0.16) 12%,
+      rgba(246, 239, 226, 0.16) 88%,
+      transparent
+    );
+  }
+
+  .rule-gold {
+    background: linear-gradient(
+      90deg,
+      rgba(230, 192, 136, 0.45),
+      rgba(230, 192, 136, 0.12) 60%,
+      transparent
+    );
   }
 
   .fade-in {
@@ -109,7 +183,30 @@
   }
 
   .rise-in {
-    animation: rise-in 520ms var(--ease-soft) both;
+    animation: rise-in 640ms var(--ease-soft) both;
+  }
+
+  .rise-in-late {
+    animation: rise-in 640ms var(--ease-soft) 120ms both;
+  }
+
+  .stagger-row {
+    animation: rise-in 460ms var(--ease-soft) both;
+  }
+
+  /* The moment of checking: a gold ring expands and dissolves. */
+  .spark::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    border: 1px solid var(--color-gold);
+    animation: spark-out 620ms var(--ease-soft) forwards;
+    pointer-events: none;
+  }
+
+  .sheet {
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   }
 }
 
@@ -125,7 +222,7 @@
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 14px, 0);
+    transform: translate3d(0, 16px, 0);
   }
   to {
     opacity: 1;
@@ -133,36 +230,33 @@
   }
 }
 
-@keyframes shimmer {
+@keyframes spark-out {
   from {
-    transform: translateX(-100%);
+    opacity: 0.9;
+    transform: scale(0.6);
   }
   to {
-    transform: translateX(100%);
+    opacity: 0;
+    transform: scale(2.1);
   }
 }
 
-@keyframes check-pop {
-  0% {
-    transform: scale(0.72);
+@keyframes sheen {
+  from {
+    transform: translateX(-120%);
   }
-  55% {
-    transform: scale(1.08);
+  to {
+    transform: translateX(120%);
   }
+}
+
+@keyframes breathe {
+  0%,
   100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes drift {
-  0% {
-    transform: translate3d(0, 0, 0);
+    opacity: 0.55;
   }
   50% {
-    transform: translate3d(0, -3px, 0);
-  }
-  100% {
-    transform: translate3d(0, 0, 0);
+    opacity: 1;
   }
 }
 
@@ -170,9 +264,13 @@
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
+    animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .spark::after {
+    display: none;
   }
 }

@@ -7,6 +7,13 @@ interface SkyPageProps {
   store: HabitsStore;
 }
 
+/** Splits "Good evening" so one word can carry the gold italic. */
+function splitGreeting(greeting: string): [string, string] {
+  const words = greeting.split(' ');
+  if (words.length < 2) return [greeting, ''];
+  return [words.slice(0, -1).join(' '), words[words.length - 1] ?? ''];
+}
+
 export default function SkyPage({ store }: SkyPageProps) {
   const [greeting, setGreeting] = useState(() => greetingFor(new Date().getHours()));
 
@@ -20,63 +27,92 @@ export default function SkyPage({ store }: SkyPageProps) {
   const lit = habits.filter((habit) => habit.streak.checkedToday).length;
   const best = habits.reduce((value, habit) => Math.max(value, habit.streak.current), 0);
   const longest = habits.reduce((value, habit) => Math.max(value, habit.streak.longest), 0);
+  const [lead, tail] = splitGreeting(greeting);
+
+  const summary =
+    status === 'loading'
+      ? 'Reading the sky…'
+      : status === 'error'
+        ? 'The stars are out of reach for a moment.'
+        : total === 0
+          ? 'An empty sky. Name one habit and it becomes your first star.'
+          : lit === 0
+            ? `None of your ${plural(total, 'star')} are lit yet tonight.`
+            : lit === total
+              ? `All ${plural(total, 'star')} are lit. The sky is complete.`
+              : `${lit} of ${plural(total, 'star')} are lit tonight.`;
 
   return (
-    <div className="flex flex-1 flex-col">
-      <div className="min-h-[14svh] flex-1" aria-hidden="true" />
+    <div className="relative flex flex-1 flex-col">
+      {/* Plate caption: anchors the top of the sky so the page reads top to bottom. */}
+      <div className="flex items-start justify-between gap-6 px-5 pt-6 sm:px-8 sm:pt-9 lg:px-14 lg:pt-10">
+        <div className="fade-in flex items-center gap-3">
+          <span aria-hidden="true" className="h-px w-8 bg-gold/50 sm:w-12" />
+          <p className="label label-ink">
+            Fig. 01<span className="px-2 text-gold/60">—</span>
+            <span className="text-parchment/70">{today ? longDate(today) : 'Tonight’s sky'}</span>
+          </p>
+        </div>
+        <div className="hidden text-right sm:block">
+          <p className="label">Brightness = streak</p>
+          <p className="mt-2 font-display text-[12.5px] italic leading-none text-ash/55">
+            every habit is a star
+          </p>
+        </div>
+      </div>
 
-      <div className="grid gap-6 pb-4 md:pb-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end lg:gap-14 lg:pb-12">
-        <section className="rise-in max-w-[560px]">
+      <div className="min-h-[3svh] flex-1 sm:min-h-[8svh]" aria-hidden="true" />
+
+      <div className="grid gap-8 px-5 pb-6 sm:px-8 sm:pb-8 lg:grid-cols-[minmax(0,1fr)_396px] lg:items-end lg:gap-16 lg:px-14 lg:pb-12">
+        <section className="rise-in max-w-[620px]">
           <p className="label">
-            {timeZone ? `${timeZone.replace(/_/g, ' ')} · ` : ''}
-            {today ? longDate(today) : 'Finding your sky'}
+            {timeZone ? `${timeZone.replace(/_/g, ' ')}` : 'Your sky'}
+            <span className="px-2 text-gold/50">/</span>
+            {status === 'ready' ? `${total} ${total === 1 ? 'star' : 'stars'}` : '—'}
           </p>
 
-          <h2 className="mt-5 font-display text-[clamp(38px,6vw,64px)] leading-[0.96] tracking-[-0.028em] text-parchment">
-            {greeting}
+          <h2 className="mt-3 text-[31px] font-[400] leading-[0.98] tracking-[-0.03em] text-parchment sm:mt-5 sm:text-[clamp(42px,6.4vw,84px)] sm:leading-[0.92] sm:tracking-[-0.035em]">
+            <span className="display">{lead} </span>
+            <em className="display font-[400] text-gold-bright">{tail}</em>
             <span className="text-gold">.</span>
           </h2>
 
-          <p className="mt-5 max-w-[36ch] text-[15px] leading-relaxed text-ash">
-            {status === 'loading' && 'Reading the sky…'}
-            {status === 'error' && 'The stars are out of reach for a moment.'}
-            {status === 'ready' &&
-              total === 0 &&
-              'An empty sky. Name one habit and it becomes your first star.'}
-            {status === 'ready' &&
-              total > 0 &&
-              (lit === 0
-                ? `None of your ${plural(total, 'star')} are lit yet tonight.`
-                : lit === total
-                  ? `All ${plural(total, 'star')} are lit. The sky is complete.`
-                  : `${lit} of ${plural(total, 'star')} are lit tonight.`)}
+          <p className="mt-3 max-w-[42ch] text-[14px] leading-[1.6] text-ash sm:mt-6 sm:text-[16px] sm:leading-[1.65]">
+            {summary}
           </p>
 
           {status === 'ready' && total > 0 && (
-            <dl className="mt-8 flex items-end gap-8 border-t border-hairline pt-5 sm:gap-10">
-              <div>
-                <dt className="label">Best streak</dt>
-                <dd className="numeral mt-2 text-[34px] leading-none text-parchment">
-                  {best}
-                  <span className="ml-1 font-sans text-[11px] tracking-[0.1em] text-ash">DAYS</span>
-                </dd>
-              </div>
-              <div>
+            <dl className="mt-7 hidden flex-wrap items-stretch gap-y-5 border-t border-hairline pt-6 sm:mt-9 sm:flex">
+              <div className="pr-7 sm:pr-10">
                 <dt className="label">Lit tonight</dt>
-                <dd className="numeral mt-2 text-[34px] leading-none text-parchment">
+                <dd className="numeral mt-2.5 text-[32px] leading-none text-parchment sm:text-[38px]">
                   {lit}
-                  <span className="text-ash/60">/{total}</span>
+                  <span className="text-ash/40">/{total}</span>
                 </dd>
               </div>
-              <div className="pb-1">
-                <dt className="label">Longest run</dt>
-                <dd className="mt-2 text-[12.5px] text-ash">{pluralDays(longest)}</dd>
+              <div className="border-l border-hairline px-7 sm:px-10">
+                <dt className="label">Best streak</dt>
+                <dd className="numeral mt-2.5 text-[32px] leading-none text-gold-bright sm:text-[38px]">
+                  {best}
+                  <span className="ml-1.5 font-sans text-[10px] uppercase tracking-[0.18em] text-ash/50">
+                    {pluralDays(best).split(' ')[1]}
+                  </span>
+                </dd>
+              </div>
+              <div className="border-l border-hairline pl-7 sm:pl-10">
+                <dt className="label">Longest ever</dt>
+                <dd className="numeral mt-2.5 text-[32px] leading-none text-parchment/80 sm:text-[38px]">
+                  {longest}
+                  <span className="ml-1.5 font-sans text-[10px] uppercase tracking-[0.18em] text-ash/50">
+                    {pluralDays(longest).split(' ')[1]}
+                  </span>
+                </dd>
               </div>
             </dl>
           )}
         </section>
 
-        <div className="mx-auto w-full min-w-0 max-w-[560px] lg:mx-0 lg:max-w-none">
+        <div className="rise-in-late lg:pb-1">
           <TodayPanel
             status={status}
             habits={habits}
@@ -87,9 +123,9 @@ export default function SkyPage({ store }: SkyPageProps) {
             pending={store.pending}
             creating={store.creating}
             lastToggled={store.lastToggled}
-            onToggle={(habit) => void store.toggle(habit)}
+            onToggle={store.toggle}
             onAdd={store.addHabit}
-            onDelete={(habit) => void store.remove(habit)}
+            onDelete={store.remove}
             onRetry={store.reload}
             onDismissNotice={store.clearNotice}
           />
