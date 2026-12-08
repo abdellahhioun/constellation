@@ -10,3 +10,4 @@ data/
 coverage/
 *.log
 .vite/
+.shots/
