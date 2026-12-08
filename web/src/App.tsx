@@ -1,34 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import SkyCanvas from './components/SkyCanvas';
+import SiteHeader from './components/SiteHeader';
+import SkyPage from './pages/SkyPage';
+import { useHabits } from './hooks/useHabits';
+import { useRoute } from './lib/router';
+import { buildConstellations, buildStars } from './lib/sky';
+import { installPerfHooks, starsFromQuery } from './lib/perf';
 
-interface Health {
-  ok: boolean;
-  service: string;
-  timeZone: string;
-}
+const initialExtraStars = starsFromQuery(
+  typeof window === 'undefined' ? '' : window.location.search,
+);
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
+  const { route } = useRoute();
+  const store = useHabits();
+  const [extraStars, setExtraStars] = useState(initialExtraStars ?? 0);
+  const [pulseId, setPulseId] = useState<string | null>(null);
+
+  const stars = useMemo(() => buildStars(store.habits, extraStars), [store.habits, extraStars]);
+  const constellations = useMemo(() => buildConstellations(stars), [stars]);
 
   useEffect(() => {
-    let alive = true;
-    fetch('/api/health')
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error('offline'))))
-      .then((data: Health) => alive && setHealth(data))
-      .catch(() => alive && setHealth(null));
-    return () => {
-      alive = false;
-    };
-  }, []);
+    installPerfHooks({
+      starCount: () => stars.length,
+      setStars: setExtraStars,
+    });
+  }, [stars.length]);
+
+  useEffect(() => {
+    if (store.lastToggled?.checked) setPulseId(store.lastToggled.habitId);
+  }, [store.lastToggled]);
+
+  const handlePulseHandled = useCallback(() => setPulseId(null), []);
 
   return (
-    <main className="grid min-h-dvh place-items-center bg-[#05070f] text-slate-200">
-      <div className="text-center">
-        <p className="font-mono text-[11px] uppercase tracking-[0.4em] text-slate-500">Local habit sky</p>
-        <h1 className="mt-4 text-5xl tracking-tight">Constellation</h1>
-        <p className="mt-3 text-sm text-slate-400">
-          {health ? `api online · ${health.timeZone}` : 'waiting for the api…'}
-        </p>
+    <div className="relative flex min-h-[100svh] flex-col overflow-x-hidden">
+      <div className="fixed inset-0 z-0">
+        <SkyCanvas
+          stars={stars}
+          constellations={constellations}
+          pulseId={pulseId}
+          onPulseHandled={handlePulseHandled}
+          className="block h-full w-full"
+        />
       </div>
-    </main>
+
+      <div className="relative z-10 flex min-h-[100svh] flex-1 flex-col">
+        <SiteHeader route={route} today={store.today} timeZone={store.timeZone} />
+
+        <main className="flex w-full flex-1 flex-col px-5 sm:px-8 lg:px-12">
+          <SkyPage
+            status={store.status}
+            habits={store.habits}
+            today={store.today}
+            timeZone={store.timeZone}
+          />
+        </main>
+      </div>
+    </div>
   );
 }
