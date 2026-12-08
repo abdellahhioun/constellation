@@ -16,10 +16,31 @@ function splitGreeting(greeting: string): [string, string] {
 
 export default function SkyPage({ store }: SkyPageProps) {
   const [greeting, setGreeting] = useState(() => greetingFor(new Date().getHours()));
+  const [composerSignal, setComposerSignal] = useState(0);
 
   useEffect(() => {
     const timer = setInterval(() => setGreeting(greetingFor(new Date().getHours())), 60_000);
     return () => clearInterval(timer);
+  }, []);
+
+  // "N" opens the new-star composer from anywhere on the page, unless the
+  // keystroke belongs to a field or a browser shortcut.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (event.key.toLowerCase() !== 'n') return;
+      event.preventDefault();
+      setComposerSignal((value) => value + 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   const { status, habits, today, timeZone } = store;
@@ -81,6 +102,30 @@ export default function SkyPage({ store }: SkyPageProps) {
             {summary}
           </p>
 
+          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-7">
+            <button
+              type="button"
+              onClick={() => setComposerSignal((value) => value + 1)}
+              className="group inline-flex items-center gap-2.5 rounded-full border border-gold/40 bg-gold/[0.04] py-2 pl-3.5 pr-4 font-mono text-[10.5px] uppercase tracking-[0.16em] text-gold transition-[background-color,border-color,transform] duration-200 hover:-translate-y-px hover:border-gold/70 hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-night motion-reduce:hover:translate-y-0"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3 w-3" fill="none">
+                <path
+                  d="M8 2.5v11M2.5 8h11"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              New star
+            </button>
+            <p className="label text-ash/45">
+              or press{' '}
+              <kbd className="rounded-[4px] border border-hairline-strong px-1.5 py-0.5 font-mono text-[10px] normal-case tracking-normal text-parchment/70">
+                N
+              </kbd>
+            </p>
+          </div>
+
           {status === 'ready' && total > 0 && (
             <dl className="mt-7 hidden flex-wrap items-stretch gap-y-5 border-t border-hairline pt-6 sm:mt-9 sm:flex">
               <div className="pr-7 sm:pr-10">
@@ -128,6 +173,7 @@ export default function SkyPage({ store }: SkyPageProps) {
             onDelete={store.remove}
             onRetry={store.reload}
             onDismissNotice={store.clearNotice}
+            composerSignal={composerSignal}
           />
         </div>
       </div>

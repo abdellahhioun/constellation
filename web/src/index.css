@@ -37,6 +37,15 @@
 @layer base {
   html {
     color-scheme: dark;
+    scroll-behavior: smooth;
+    /* Focus lands inside the glass panel, clear of the viewport edges. */
+    scroll-padding-block: 2.5rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
   }
 
   body {

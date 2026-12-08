@@ -187,4 +187,20 @@ describe('TodayPanel', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Meditate' }));
     expect(screen.getByText('6 days of history goes with it.')).toBeInTheDocument();
   });
+
+  it('opens the composer and focuses it when the page asks for a new star', () => {
+    // A non-empty sky keeps the composer closed until it is asked for.
+    const habits = [habit('1', 'Meditate', 2, false)];
+    const { rerender } = render(
+      <TodayPanel {...baseProps} habits={habits} composerSignal={0} />,
+    );
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    rerender(<TodayPanel {...baseProps} habits={habits} composerSignal={1} />);
+
+    const field = screen.getByRole('textbox');
+    expect(field).toHaveFocus();
+    expect(field).toHaveAttribute('placeholder', 'Read twenty pages…');
+  });
 });

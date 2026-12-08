@@ -17,6 +17,8 @@ interface TodayPanelProps {
   onDelete: (habit: Habit) => void | Promise<void>;
   onRetry: () => void;
   onDismissNotice: () => void;
+  /** Bumped by the page when something outside the panel asks to add a star. */
+  composerSignal?: number;
 }
 
 /** A four-point star, the mark a lit habit leaves in its ring. */
@@ -116,6 +118,7 @@ export default function TodayPanel({
   onDelete,
   onRetry,
   onDismissNotice,
+  composerSignal = 0,
 }: TodayPanelProps) {
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
@@ -133,6 +136,26 @@ export default function TodayPanel({
     setAdding(true);
     requestAnimationFrame(() => inputRef.current?.focus());
   }, []);
+
+  // The page can ask for the composer (hero button, "N"). Wait for the input to
+  // mount before focusing, then bring it into view on short screens.
+  const focusPending = useRef(false);
+  useEffect(() => {
+    if (composerSignal <= 0) return;
+    focusPending.current = true;
+    setAdding(true);
+  }, [composerSignal]);
+
+  useEffect(() => {
+    if (!adding || !focusPending.current) return;
+    focusPending.current = false;
+    const node = inputRef.current;
+    if (!node) return;
+    if (typeof node.scrollIntoView === 'function') {
+      node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    node.focus({ preventScroll: true });
+  }, [adding]);
 
   // Escape always leaves the delete confirmation without touching the habit.
   useEffect(() => {
@@ -173,7 +196,7 @@ export default function TodayPanel({
       role="region"
       aria-label={longDate(today)}
       aria-busy={busy}
-      className="glass relative flex w-full flex-col overflow-hidden rounded-[26px]"
+      className="glass relative flex w-full flex-col overflow-hidden rounded-[26px] lg:max-h-[min(80svh,680px)]"
     >
       <span
         aria-hidden="true"
@@ -251,7 +274,7 @@ export default function TodayPanel({
         </div>
       )}
 
-      <div className="min-h-0 flex-1 px-3 sm:px-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 sm:px-4">
         {busy ? (
           <div className="px-2 pb-4">
             <SkeletonRows />
