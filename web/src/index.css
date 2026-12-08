@@ -1,37 +1,43 @@
 @import 'tailwindcss';
 
 /*
- * Nocturne — an almanac for the night sky.
- * Warm vellum ink on deep indigo, gold-leaf accents, hairlines and grain.
+ * Nocturne / Orrery — an astronomical plate that breathes.
+ *
+ * Warm vellum ink printed on near-black indigo, gold leaf for what is alive,
+ * a cold aurora behind everything, engraved hairlines, tick marks, grain.
+ * Display type is Fraunces at optical size 96 with its WONK axis open, so the
+ * big lines read like a hand-set 18th-century plate rather than a web page.
  */
 @theme {
-  --color-ink: #05040b;
-  --color-night: #080714;
-  --color-indigo: #100e22;
-  --color-indigo-lift: #181430;
-  --color-parchment: #f6efe2;
-  --color-vellum: #ded4c0;
-  --color-ash: #958da2;
+  --color-ink: #04030a;
+  --color-night: #07060f;
+  --color-indigo: #0e0b21;
+  --color-indigo-lift: #191331;
+  --color-parchment: #f7f0e4;
+  --color-vellum: #ded3be;
+  --color-ash: #9a92a8;
   --color-gold: #e6c088;
-  --color-gold-bright: #f5dcae;
+  --color-gold-bright: #ffdfac;
+  --color-aurora: #6f5cc9;
+  --color-ember: #c8794a;
   --color-sage: #a9c4a1;
   --color-rose: #d99da8;
   --color-sky: #9dbbdd;
   --color-lilac: #b8a1d4;
-  --color-ember: #e3b47c;
 
-  --color-hairline: rgba(246, 239, 226, 0.1);
-  --color-hairline-strong: rgba(246, 239, 226, 0.18);
+  --color-hairline: rgba(247, 240, 228, 0.1);
+  --color-hairline-strong: rgba(247, 240, 228, 0.2);
 
   --font-display: 'Fraunces Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
 
-  --radius-panel: 26px;
-  --radius-row: 15px;
+  --radius-panel: 28px;
+  --radius-row: 16px;
 
   --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1.2);
+  --ease-cinema: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 @layer base {
@@ -61,7 +67,7 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* The plate: a cold glow high left, a warm ember low right, then dark. */
+  /* The plate: a cold aurora high left, a warm ember low right, then dark. */
   body::before {
     content: '';
     position: fixed;
@@ -69,9 +75,10 @@
     z-index: 0;
     pointer-events: none;
     background:
-      radial-gradient(70% 55% at 18% 8%, rgba(86, 74, 148, 0.24), transparent 72%),
-      radial-gradient(52% 44% at 88% 88%, rgba(150, 92, 52, 0.16), transparent 76%),
-      radial-gradient(120% 90% at 50% 120%, rgba(20, 16, 44, 0.9), transparent 70%);
+      radial-gradient(58% 46% at 12% 4%, rgba(111, 92, 201, 0.26), transparent 68%),
+      radial-gradient(46% 38% at 92% 12%, rgba(70, 120, 170, 0.14), transparent 70%),
+      radial-gradient(54% 44% at 84% 92%, rgba(200, 121, 74, 0.16), transparent 74%),
+      radial-gradient(130% 92% at 50% 118%, rgba(14, 11, 33, 0.92), transparent 72%);
   }
 
   /* Paper grain, kept faint enough to read as texture, not noise. */
@@ -81,7 +88,7 @@
     inset: 0;
     z-index: 1;
     pointer-events: none;
-    opacity: 0.05;
+    opacity: 0.055;
     mix-blend-mode: soft-light;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
   }
@@ -101,7 +108,7 @@
   }
 
   ::selection {
-    background: rgba(230, 192, 136, 0.28);
+    background: rgba(230, 192, 136, 0.3);
     color: var(--color-parchment);
   }
 
@@ -121,20 +128,35 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: rgba(246, 239, 226, 0.14) transparent;
+    scrollbar-color: rgba(247, 240, 228, 0.14) transparent;
   }
 }
 
 @layer components {
+  /* The glass: a slice of night, lifted off the sky with three shadows. */
   .glass {
-    background: linear-gradient(168deg, rgba(34, 28, 62, 0.66), rgba(9, 7, 20, 0.82));
-    border: 1px solid rgba(246, 239, 226, 0.09);
+    background:
+      linear-gradient(168deg, rgba(38, 31, 70, 0.62), rgba(8, 6, 18, 0.86)),
+      radial-gradient(120% 80% at 12% -10%, rgba(230, 192, 136, 0.12), transparent 60%);
+    border: 1px solid rgba(247, 240, 228, 0.1);
     box-shadow:
-      inset 0 1px 0 rgba(255, 246, 224, 0.09),
-      inset 0 0 0 1px rgba(0, 0, 0, 0.2),
-      0 34px 90px -28px rgba(0, 0, 0, 0.86);
-    backdrop-filter: blur(22px) saturate(135%);
-    -webkit-backdrop-filter: blur(22px) saturate(135%);
+      inset 0 1px 0 rgba(255, 246, 224, 0.1),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.24),
+      0 1px 2px rgba(0, 0, 0, 0.4),
+      0 34px 90px -26px rgba(0, 0, 0, 0.9);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+  }
+
+  /* An engraved plate: denser than glass, for reading numbers off. */
+  .plate {
+    background:
+      linear-gradient(170deg, rgba(20, 16, 42, 0.9), rgba(6, 5, 14, 0.96)),
+      radial-gradient(90% 70% at 100% 0%, rgba(111, 92, 201, 0.18), transparent 62%);
+    border: 1px solid rgba(247, 240, 228, 0.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 246, 224, 0.06),
+      0 24px 70px -32px rgba(0, 0, 0, 0.9);
   }
 
   /* Small caps metadata: mono keeps numbers and labels on one rhythm. */
@@ -145,11 +167,11 @@
     line-height: 1;
     letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: rgba(246, 239, 226, 0.6);
+    color: rgba(247, 240, 228, 0.58);
   }
 
   .label-ink {
-    color: rgba(246, 239, 226, 0.82);
+    color: rgba(247, 240, 228, 0.84);
   }
 
   .numeral {
@@ -157,12 +179,12 @@
     font-variant-numeric: tabular-nums lining-nums;
     font-feature-settings: 'tnum' 1;
     font-weight: 400;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
   }
 
   .display {
     font-family: var(--font-display);
-    font-variation-settings: 'SOFT' 0, 'WONK' 1;
+    font-variation-settings: 'opsz' 96, 'SOFT' 0, 'WONK' 1;
   }
 
   /* A hairline that fades at both ends — the almanac's ruling. */
@@ -172,8 +194,8 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgba(246, 239, 226, 0.16) 12%,
-      rgba(246, 239, 226, 0.16) 88%,
+      rgba(247, 240, 228, 0.16) 12%,
+      rgba(247, 240, 228, 0.16) 88%,
       transparent
     );
   }
@@ -181,10 +203,63 @@
   .rule-gold {
     background: linear-gradient(
       90deg,
-      rgba(230, 192, 136, 0.45),
-      rgba(230, 192, 136, 0.12) 60%,
+      rgba(230, 192, 136, 0.5),
+      rgba(230, 192, 136, 0.12) 62%,
       transparent
     );
+  }
+
+  /* The spine of the plate: rotated metadata down the left edge. */
+  .rail {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    letter-spacing: 0.42em;
+    text-transform: uppercase;
+    color: rgba(247, 240, 228, 0.34);
+  }
+
+  /* Gold leaf that catches the light as it passes. */
+  .sheen {
+    background: linear-gradient(
+      100deg,
+      rgba(255, 223, 172, 0.55),
+      rgba(255, 246, 224, 0.98) 42%,
+      rgba(230, 192, 136, 0.62)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* A marquee band: one line of the almanac, endlessly recirculating. */
+  .marquee {
+    display: flex;
+    overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+
+  /* Two identical halves, so a -50% slide loops without a seam. */
+  .marquee-track {
+    display: flex;
+    flex: none;
+    min-width: max-content;
+    animation: marquee-slide 52s linear infinite;
+    will-change: transform;
+  }
+
+  .marquee-group {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2.75rem;
+    padding-right: 2.75rem;
+  }
+
+  .marquee:hover .marquee-track {
+    animation-play-state: paused;
   }
 
   .fade-in {
@@ -192,15 +267,15 @@
   }
 
   .rise-in {
-    animation: rise-in 640ms var(--ease-soft) both;
+    animation: rise-in 760ms var(--ease-cinema) both;
   }
 
   .rise-in-late {
-    animation: rise-in 640ms var(--ease-soft) 120ms both;
+    animation: rise-in 760ms var(--ease-cinema) 140ms both;
   }
 
   .stagger-row {
-    animation: rise-in 460ms var(--ease-soft) both;
+    animation: rise-in 520ms var(--ease-soft) both;
   }
 
   /* The moment of checking: a gold ring expands and dissolves. */
@@ -210,7 +285,7 @@
     inset: 0;
     border-radius: 999px;
     border: 1px solid var(--color-gold);
-    animation: spark-out 620ms var(--ease-soft) forwards;
+    animation: spark-out 720ms var(--ease-soft) forwards;
     pointer-events: none;
   }
 
@@ -231,55 +306,60 @@
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translate3d(0, 16px, 0);
+    transform: translate3d(0, 22px, 0);
+    filter: blur(6px);
   }
   to {
     opacity: 1;
     transform: none;
+    filter: blur(0);
   }
 }
 
 @keyframes spark-out {
-  from {
+  0% {
     opacity: 0.9;
-    transform: scale(0.6);
+    transform: scale(0.72);
   }
-  to {
+  70% {
+    opacity: 0.28;
+  }
+  100% {
     opacity: 0;
-    transform: scale(2.1);
+    transform: scale(2.05);
   }
 }
 
-@keyframes sheen {
+@keyframes marquee-slide {
   from {
-    transform: translateX(-120%);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translateX(120%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
-@keyframes breathe {
+@keyframes drift {
   0%,
   100% {
-    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   50% {
-    opacity: 1;
+    transform: translate3d(2%, -3%, 0) scale(1.04);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+  .marquee-track,
+  .spark::after {
+    animation: none;
   }
 
-  .spark::after {
-    display: none;
+  .rise-in,
+  .rise-in-late,
+  .stagger-row,
+  .fade-in {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
   }
 }

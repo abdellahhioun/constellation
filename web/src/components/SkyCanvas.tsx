@@ -2,9 +2,12 @@ import { useEffect, useRef } from 'react';
 import type { Constellation, Star } from '../lib/sky';
 
 /**
- * Full-screen night sky. One star per habit. Two draw calls per star, a cached
- * gradient sprite per colour and a nebula painted once per resize, so 500 bodies
- * stay cheap.
+ * The sky.
+ *
+ * Three parallax dust layers (baked once per resize), one sprite draw per habit
+ * star, gold constellation wires with a bead of light travelling along them,
+ * meteors, a pointer lens and a burst when a habit is checked. Everything that
+ * can be baked is baked, so 500 bodies still fit in one frame.
  */
 
 interface SkyCanvasProps {
@@ -18,14 +21,51 @@ interface SkyCanvasProps {
 
 const MAX_DPR = 2;
 const SPRITE_SIZE = 64;
+/** Above this many bodies we drop decorative passes to protect the frame budget. */
+const RICH_BUDGET = 220;
+
+interface DustLayer {
+  canvas: HTMLCanvasElement;
+  /** Parallax strength, 0 = pinned to the plate. */
+  depth: number;
+}
+
+interface Meteor {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  length: number;
+}
+
+interface Burst {
+  x: number;
+  y: number;
+  age: number;
+  color: string;
+}
 
 function rgba(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
   const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
-  const r = Number.parseInt(full.slice(0, 2), 16) || 242;
-  const g = Number.parseInt(full.slice(2, 4), 16) || 235;
-  const b = Number.parseInt(full.slice(4, 6), 16) || 221;
+  const r = Number.parseInt(full.slice(0, 2), 16) || 247;
+  const g = Number.parseInt(full.slice(2, 4), 16) || 240;
+  const b = Number.parseInt(full.slice(4, 6), 16) || 228;
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+/** Deterministic PRNG so the sky is the same sky on every reload. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 
 /** Soft core + halo, baked once per colour. */
@@ -39,20 +79,50 @@ function buildSprite(color: string): HTMLCanvasElement {
   const half = SPRITE_SIZE / 2;
   const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
   gradient.addColorStop(0, rgba('#ffffff', 1));
-  gradient.addColorStop(0.16, rgba(color, 0.95));
-  gradient.addColorStop(0.42, rgba(color, 0.34));
-  gradient.addColorStop(0.74, rgba(color, 0.08));
+  gradient.addColorStop(0.14, rgba(color, 0.98));
+  gradient.addColorStop(0.38, rgba(color, 0.4));
+  gradient.addColorStop(0.7, rgba(color, 0.1));
   gradient.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(half, half, half, 0, Math.PI * 2);
   ctx.fill();
 
-  // A solid core keeps the star crisp instead of fuzzy.
-  ctx.fillStyle = rgba('#ffffff', 0.9);
+  ctx.fillStyle = rgba('#ffffff', 0.92);
   ctx.beginPath();
-  ctx.arc(half, half, half * 0.085, 0, Math.PI * 2);
+  ctx.arc(half, half, half * 0.08, 0, Math.PI * 2);
   ctx.fill();
+
+  return sprite;
+}
+
+/** A star with a cross flare — an old lens, not a dot. */
+function buildFlare(color: string): HTMLCanvasElement {
+  const size = SPRITE_SIZE * 2;
+  const sprite = document.createElement('canvas');
+  sprite.width = size;
+  sprite.height = size;
+  const ctx = sprite.getContext('2d');
+  if (!ctx) return sprite;
+
+  const half = size / 2;
+  const spike = ctx.createLinearGradient(0, half, size, half);
+  spike.addColorStop(0, rgba(color, 0));
+  spike.addColorStop(0.42, rgba(color, 0.42));
+  spike.addColorStop(0.5, rgba('#ffffff', 0.85));
+  spike.addColorStop(0.58, rgba(color, 0.42));
+  spike.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = spike;
+  ctx.fillRect(0, half - 0.8, size, 1.6);
+
+  const vertical = ctx.createLinearGradient(half, 0, half, size);
+  vertical.addColorStop(0, rgba(color, 0));
+  vertical.addColorStop(0.42, rgba(color, 0.34));
+  vertical.addColorStop(0.5, rgba('#ffffff', 0.72));
+  vertical.addColorStop(0.58, rgba(color, 0.34));
+  vertical.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = vertical;
+  ctx.fillRect(half - 0.7, 0, 1.4, size);
 
   return sprite;
 }
@@ -64,14 +134,19 @@ function buildNebula(width: number, height: number): HTMLCanvasElement {
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  ctx.fillStyle = '#07070f';
+  const base = ctx.createLinearGradient(0, 0, width * 0.4, height);
+  base.addColorStop(0, '#08061a');
+  base.addColorStop(0.55, '#05040e');
+  base.addColorStop(1, '#04030a');
+  ctx.fillStyle = base;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const clouds: Array<{ x: number; y: number; r: number; color: string; alpha: number }> = [
-    { x: 0.18, y: 0.24, r: 0.62, color: '20, 18, 46', alpha: 0.9 },
-    { x: 0.72, y: 0.16, r: 0.5, color: '36, 24, 58', alpha: 0.55 },
-    { x: 0.52, y: 0.86, r: 0.72, color: '14, 16, 40', alpha: 0.75 },
-    { x: 0.88, y: 0.62, r: 0.44, color: '44, 30, 52', alpha: 0.4 },
+    { x: 0.12, y: 0.08, r: 0.7, color: '92, 74, 190', alpha: 0.4 },
+    { x: 0.52, y: 0.3, r: 0.52, color: '40, 32, 92', alpha: 0.55 },
+    { x: 0.86, y: 0.12, r: 0.44, color: '46, 86, 128', alpha: 0.3 },
+    { x: 0.78, y: 0.82, r: 0.58, color: '136, 78, 44', alpha: 0.28 },
+    { x: 0.3, y: 0.96, r: 0.66, color: '18, 18, 52', alpha: 0.6 },
   ];
 
   for (const cloud of clouds) {
@@ -85,40 +160,111 @@ function buildNebula(width: number, height: number): HTMLCanvasElement {
       radius,
     );
     gradient.addColorStop(0, `rgba(${cloud.color}, ${cloud.alpha})`);
-    gradient.addColorStop(0.55, `rgba(${cloud.color}, ${cloud.alpha * 0.35})`);
+    gradient.addColorStop(0.5, `rgba(${cloud.color}, ${cloud.alpha * 0.32})`);
     gradient.addColorStop(1, `rgba(${cloud.color}, 0)`);
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  // A faint horizon lift keeps the bottom from going flat black.
-  const horizon = ctx.createLinearGradient(0, height * 0.62, 0, height);
-  horizon.addColorStop(0, 'rgba(12, 11, 28, 0)');
-  horizon.addColorStop(1, 'rgba(20, 18, 39, 0.85)');
+  // A faint horizon lift, then a vignette so the plate has edges.
+  const horizon = ctx.createRadialGradient(
+    width * 0.5,
+    height * 1.06,
+    0,
+    width * 0.5,
+    height * 1.06,
+    Math.max(width, height) * 0.8,
+  );
+  horizon.addColorStop(0, 'rgba(120, 88, 60, 0.16)');
+  horizon.addColorStop(1, 'rgba(120, 88, 60, 0)');
   ctx.fillStyle = horizon;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Film grain: one static tile, reused every frame.
-  const grain = document.createElement('canvas');
-  grain.width = 96;
-  grain.height = 96;
-  const grainCtx = grain.getContext('2d');
-  if (grainCtx) {
-    const image = grainCtx.createImageData(96, 96);
-    for (let index = 0; index < image.data.length; index += 4) {
-      const value = Math.random() * 255;
-      image.data[index] = value;
-      image.data[index + 1] = value;
-      image.data[index + 2] = value;
-      image.data[index + 3] = 10;
+  const vignette = ctx.createRadialGradient(
+    width * 0.5,
+    height * 0.46,
+    Math.min(width, height) * 0.24,
+    width * 0.5,
+    height * 0.46,
+    Math.max(width, height) * 0.78,
+  );
+  vignette.addColorStop(0, 'rgba(4, 3, 10, 0)');
+  vignette.addColorStop(0.72, 'rgba(4, 3, 10, 0.34)');
+  vignette.addColorStop(1, 'rgba(4, 3, 10, 0.82)');
+  ctx.fillStyle = vignette;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  return canvas;
+}
+
+/** A field of far dust. Baked, then slid around for parallax. */
+function buildDust(width: number, height: number, count: number, seed: number, bright: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.floor(width));
+  canvas.height = Math.max(1, Math.floor(height));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  const random = mulberry32(seed);
+  for (let index = 0; index < count; index += 1) {
+    const x = random() * canvas.width;
+    const y = random() * canvas.height;
+    const size = 0.4 + random() * 1.5;
+    const alpha = (0.12 + random() * 0.55) * bright;
+    const tint = random();
+    const color =
+      tint > 0.86 ? '188, 168, 255' : tint > 0.7 ? '255, 226, 188' : '235, 238, 255';
+    ctx.fillStyle = `rgba(${color}, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(x, y, size, 0, Math.PI * 2);
+    ctx.fill();
+    if (size > 1.35) {
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, size * 5);
+      glow.addColorStop(0, `rgba(${color}, ${alpha * 0.5})`);
+      glow.addColorStop(1, `rgba(${color}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, size * 5, 0, Math.PI * 2);
+      ctx.fill();
     }
-    grainCtx.putImageData(image, 0, 0);
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = ctx.createPattern(grain, 'repeat') ?? 'transparent';
-    ctx.fillRect(0, 0, width, height);
-    ctx.globalAlpha = 1;
   }
 
+  return canvas;
+}
+
+/** The pointer's own faint nebula, baked at 256px and scaled up. */
+function buildLens(): HTMLCanvasElement {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const half = size / 2;
+  const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
+  gradient.addColorStop(0, 'rgba(190, 170, 255, 0.16)');
+  gradient.addColorStop(0.4, 'rgba(150, 130, 240, 0.07)');
+  gradient.addColorStop(1, 'rgba(150, 130, 240, 0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  return canvas;
+}
+
+/** The bead that travels the wires — baked once, drawn per segment. */
+function buildBead(color: string): HTMLCanvasElement {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+  const half = size / 2;
+  const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
+  gradient.addColorStop(0, rgba('#fff4dc', 0.95));
+  gradient.addColorStop(0.35, rgba(color, 0.34));
+  gradient.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
   return canvas;
 }
 
@@ -130,187 +276,334 @@ export default function SkyCanvas({
   className,
 }: SkyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const stateRef = useRef({
-    stars,
-    constellations,
-    sprites: new Map<string, HTMLCanvasElement>(),
-    nebula: null as HTMLCanvasElement | null,
-    width: 0,
-    height: 0,
-    dpr: 1,
-    parallaxX: 0,
-    parallaxY: 0,
-    targetX: 0,
-    targetY: 0,
-    pulses: [] as Array<{ id: string; startedAt: number }>,
-  });
+  const starsRef = useRef<Star[]>(stars);
+  const constellationsRef = useRef<Constellation[]>(constellations);
+  const pulseRef = useRef<string | null>(null);
+  const handledRef = useRef(onPulseHandled);
 
-  stateRef.current.stars = stars;
-  stateRef.current.constellations = constellations;
+  starsRef.current = stars;
+  constellationsRef.current = constellations;
+  handledRef.current = onPulseHandled;
 
   useEffect(() => {
-    if (!pulseId) return;
-    stateRef.current.pulses.push({ id: pulseId, startedAt: performance.now() });
-    onPulseHandled?.();
-  }, [pulseId, onPulseHandled]);
+    if (pulseId) pulseRef.current = pulseId;
+  }, [pulseId]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) return;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) return;
 
-    const state = stateRef.current;
     const reduceMotion =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    let frame = 0;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    let nebula = buildNebula(1, 1);
+    let dust: DustLayer[] = [];
+    let spriteCache = new Map<string, HTMLCanvasElement>();
+    let flareCache = new Map<string, HTMLCanvasElement>();
+    const lens = buildLens();
+    const beadSprite = buildBead('#e6c088');
+
+    const bursts: Burst[] = [];
+    const meteors: Meteor[] = [];
+    let meteorCooldown = 2.4;
+
+    const pointer = { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5, active: false };
+    let scrollY = 0;
+    let smoothScroll = 0;
+    let raf = 0;
+    let last = 0;
     let running = true;
-    let last = performance.now();
+
+    const handlePointer = (event: PointerEvent) => {
+      pointer.tx = event.clientX / Math.max(1, window.innerWidth);
+      pointer.ty = event.clientY / Math.max(1, window.innerHeight);
+      pointer.active = true;
+    };
+    const handleLeave = () => {
+      pointer.active = false;
+      pointer.tx = 0.5;
+      pointer.ty = 0.5;
+    };
+    const handleScroll = () => {
+      scrollY = window.scrollY;
+    };
 
     const resize = () => {
       const parent = canvas.parentElement;
-      const width = parent?.clientWidth ?? window.innerWidth;
-      const height = parent?.clientHeight ?? window.innerHeight;
-      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+      width = parent?.clientWidth ?? window.innerWidth;
+      height = parent?.clientHeight ?? window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 
-      state.width = width;
-      state.height = height;
-      state.dpr = dpr;
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
-      context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      state.nebula = buildNebula(width, height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      nebula = buildNebula(width, height);
+      // Extra width so parallax never exposes an edge.
+      const overscan = Math.ceil(width * 0.08) + 40;
+      const tall = Math.ceil(height * 0.08) + 40;
+      dust = [
+        { canvas: buildDust(width + overscan, height + tall, 90, 11, 0.55), depth: 0.22 },
+        { canvas: buildDust(width + overscan, height + tall, 54, 29, 0.8), depth: 0.46 },
+        { canvas: buildDust(width + overscan, height + tall, 26, 47, 1), depth: 0.78 },
+      ];
+      spriteCache = new Map();
+      flareCache = new Map();
     };
 
-    resize();
-    const observer =
-      typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
-    observer?.observe(canvas.parentElement ?? canvas);
-
-    const onPointerMove = (event: PointerEvent) => {
-      if (reduceMotion) return;
-      const x = event.clientX / Math.max(1, window.innerWidth) - 0.5;
-      const y = event.clientY / Math.max(1, window.innerHeight) - 0.5;
-      state.targetX = -x * 26;
-      state.targetY = -y * 18;
+    const spawnMeteor = () => {
+      const fromLeft = Math.random() > 0.4;
+      const startX = fromLeft ? Math.random() * width * 0.5 : width * (0.55 + Math.random() * 0.45);
+      const startY = Math.random() * height * 0.42;
+      const angle = fromLeft ? Math.PI * 0.22 : Math.PI * 0.78;
+      const speed = 0.42 + Math.random() * 0.4;
+      meteors.push({
+        x: startX,
+        y: startY,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0,
+        maxLife: 1100 + Math.random() * 700,
+        length: 90 + Math.random() * 120,
+      });
     };
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
 
-    const onVisibility = () => {
-      running = document.visibilityState === 'visible';
-      last = performance.now();
-      if (running) frame = requestAnimationFrame(render);
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-
-    const render = (now: number) => {
+    const draw = (now: number) => {
       if (!running) return;
-      const dt = Math.min(64, now - last);
+      raf = requestAnimationFrame(draw);
+      const delta = last === 0 ? 16 : Math.min(64, now - last);
       last = now;
       const time = now / 1000;
 
-      state.parallaxX += (state.targetX - state.parallaxX) * Math.min(1, dt / 260);
-      state.parallaxY += (state.targetY - state.parallaxY) * Math.min(1, dt / 260);
+      // --- damped parallax -------------------------------------------------
+      const damp = reduceMotion ? 1 : 1 - Math.pow(0.0016, delta / 1000);
+      pointer.x += (pointer.tx - pointer.x) * damp;
+      pointer.y += (pointer.ty - pointer.y) * damp;
+      smoothScroll += (scrollY - smoothScroll) * (reduceMotion ? 1 : 1 - Math.pow(0.002, delta / 1000));
 
-      const { width, height } = state;
+      const shiftX = (pointer.x - 0.5) * 2;
+      const shiftY = (pointer.y - 0.5) * 2;
+      const scrollShift = Math.min(220, smoothScroll * 0.16);
 
-      if (state.nebula) {
-        context.drawImage(state.nebula, 0, 0, width, height);
-      } else {
-        context.fillStyle = '#07070f';
-        context.fillRect(0, 0, width, height);
+      const list = starsRef.current;
+      const rich = list.length <= RICH_BUDGET;
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.drawImage(nebula, 0, 0, width, height);
+
+      // --- dust layers -----------------------------------------------------
+      const overscanX = (dust[0]?.canvas.width ?? width) - width;
+      const overscanY = (dust[0]?.canvas.height ?? height) - height;
+      for (const layer of dust) {
+        const dx = -overscanX / 2 - shiftX * 26 * layer.depth;
+        const dy = -overscanY / 2 - shiftY * 18 * layer.depth - scrollShift * layer.depth;
+        ctx.drawImage(layer.canvas, dx, dy);
       }
 
-      context.save();
-      context.translate(state.parallaxX * 0.35, state.parallaxY * 0.35);
+      ctx.globalCompositeOperation = 'lighter';
 
-      // Constellation lines first, so stars sit on top of them.
-      for (const constellation of state.constellations) {
-        const wobble = reduceMotion ? 1 : 0.82 + Math.sin(time * 0.6) * 0.18;
-        for (const segment of constellation.segments) {
-          const x1 = segment.from.x * width;
-          const y1 = segment.from.y * height;
-          const x2 = segment.to.x * width;
-          const y2 = segment.to.y * height;
+      // --- constellation wires --------------------------------------------
+      for (const constellation of constellationsRef.current) {
+        const segments = constellation.segments;
+        if (segments.length === 0) continue;
 
-          context.strokeStyle = rgba('#e7c48d', 0.05 * wobble);
-          context.lineWidth = 4;
-          context.beginPath();
-          context.moveTo(x1, y1);
-          context.lineTo(x2, y2);
-          context.stroke();
+        ctx.lineWidth = 0.85;
+        for (const segment of segments) {
+          const ax = segment.from.x * width + shiftX * 10;
+          const ay = segment.from.y * height + shiftY * 7 - scrollShift * 0.12;
+          const bx = segment.to.x * width + shiftX * 10;
+          const by = segment.to.y * height + shiftY * 7 - scrollShift * 0.12;
+          const life = Math.min(segment.from.brightness, segment.to.brightness);
+          const breath = reduceMotion ? 0.6 : 0.42 + Math.sin(time * 0.9 + ax * 0.01) * 0.16;
+          ctx.strokeStyle = `rgba(230, 192, 136, ${0.1 + life * breath * 0.5})`;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+        }
 
-          context.strokeStyle = rgba('#e7c48d', 0.2 * wobble);
-          context.lineWidth = 0.8;
-          context.beginPath();
-          context.moveTo(x1, y1);
-          context.lineTo(x2, y2);
-          context.stroke();
+        // A bead of light crossing the figure, one constellation at a time.
+        if (rich && !reduceMotion) {
+          const count = segments.length;
+          for (let index = 0; index < count; index += 1) {
+            const segment = segments[index];
+            if (!segment) continue;
+            const span = 2600;
+            const t = ((time * 1000 + index * (span / Math.max(1, count))) % span) / span;
+            if (t > 0.55) continue;
+            const local = t / 0.55;
+            const bx = segment.from.x + (segment.to.x - segment.from.x) * local;
+            const by = segment.from.y + (segment.to.y - segment.from.y) * local;
+            const px = bx * width + shiftX * 10;
+            const py = by * height + shiftY * 7 - scrollShift * 0.12;
+            ctx.drawImage(beadSprite, px - 17, py - 17, 34, 34);
+          }
         }
       }
 
-      for (const star of state.stars) {
-        let sprite = state.sprites.get(star.color);
+      // --- habit stars ------------------------------------------------------
+      for (const star of list) {
+        const parallax = 4 + star.brightness * 16;
+        const x = star.x * width + shiftX * parallax;
+        const y = star.y * height + shiftY * parallax * 0.7 - scrollShift * (0.06 + star.brightness * 0.14);
+
+        const twinkle = reduceMotion ? 1 : 0.82 + Math.sin(time * (0.5 + star.phase * 0.02) + star.phase) * 0.18;
+        const brightness = Math.max(0.06, star.brightness) * twinkle;
+        const size = Math.max(10, (star.radius * 5.6 + 15) * (0.9 + brightness * 0.7));
+
+        let sprite = spriteCache.get(star.color);
         if (!sprite) {
-          sprite = buildSprite(star.color || '#f2ebdd');
-          state.sprites.set(star.color, sprite);
+          sprite = buildSprite(star.color || '#f7f0e4');
+          spriteCache.set(star.color, sprite);
         }
 
-        const depth = 0.6 + star.brightness * 0.9;
-        const wobble = reduceMotion ? 1 : 0.8 + Math.sin(time * 0.55 + star.phase) * 0.2;
-        const alpha = Math.min(1, 0.3 + star.brightness * 0.8) * wobble;
-        const size = star.radius * 8.6 * depth * (0.96 + wobble * 0.06);
-        const x = star.x * width + state.parallaxX * depth * 0.18;
-        const y = star.y * height + state.parallaxY * depth * 0.18;
+        ctx.globalAlpha = Math.min(1, 0.3 + brightness * 0.85);
+        ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
 
-        context.globalAlpha = alpha;
-        context.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+        if (rich && brightness > 0.5) {
+          let flare = flareCache.get(star.color);
+          if (!flare) {
+            flare = buildFlare(star.color || '#f7f0e4');
+            flareCache.set(star.color, flare);
+          }
+          const flareSize = size * (1.9 + brightness * 1.5);
+          ctx.globalAlpha = 0.16 + brightness * 0.3;
+          ctx.drawImage(flare, x - flareSize / 2, y - flareSize / 2, flareSize, flareSize);
+        }
+
+        if (star.checkedToday) {
+          ctx.globalAlpha = 0.2 + brightness * 0.2;
+          ctx.strokeStyle = 'rgba(255, 223, 172, 0.5)';
+          ctx.lineWidth = 0.7;
+          ctx.beginPath();
+          ctx.arc(x, y, size * 0.3, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        if (pulseRef.current && pulseRef.current === star.id) {
+          bursts.push({ x, y, age: 0, color: star.color || '#f7f0e4' });
+          pulseRef.current = null;
+          handledRef.current?.();
+        }
       }
 
-      // Check-off bursts: a ring that blooms once and fades.
-      state.pulses = state.pulses.filter((pulse) => now - pulse.startedAt < 1100);
-      for (const pulse of state.pulses) {
-        const star = state.stars.find((candidate) => candidate.id === pulse.id);
-        if (!star) continue;
-        const progress = (now - pulse.startedAt) / 1100;
-        const radius = 6 + progress * 46;
-        context.globalAlpha = (1 - progress) * 0.55;
-        context.strokeStyle = rgba(star.color || '#e7c48d', 0.9);
-        context.lineWidth = 1.4;
-        context.beginPath();
-        context.arc(star.x * width, star.y * height, radius, 0, Math.PI * 2);
-        context.stroke();
+      // --- bursts ----------------------------------------------------------
+      for (let index = bursts.length - 1; index >= 0; index -= 1) {
+        const burst = bursts[index];
+        if (!burst) continue;
+        burst.age += delta;
+        const progress = burst.age / 1100;
+        if (progress >= 1) {
+          bursts.splice(index, 1);
+          continue;
+        }
+        const ease = 1 - Math.pow(1 - progress, 3);
+        const ring = 12 + ease * 150;
+        ctx.globalAlpha = (1 - progress) * 0.7;
+        ctx.strokeStyle = rgba('#ffe4b4', 0.9);
+        ctx.lineWidth = 1.3 * (1 - progress) + 0.2;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, ring, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = (1 - progress) * 0.9;
+        const glow = ctx.createRadialGradient(burst.x, burst.y, 0, burst.x, burst.y, ring * 0.6);
+        glow.addColorStop(0, rgba(burst.color, 0.5));
+        glow.addColorStop(1, rgba(burst.color, 0));
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, ring * 0.6, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      context.globalAlpha = 1;
-      context.restore();
+      // --- meteors ---------------------------------------------------------
+      if (!reduceMotion) {
+        meteorCooldown -= delta / 1000;
+        if (meteorCooldown <= 0 && meteors.length < 2) {
+          spawnMeteor();
+          meteorCooldown = 6 + Math.random() * 9;
+        }
 
-      frame = requestAnimationFrame(render);
+        for (let index = meteors.length - 1; index >= 0; index -= 1) {
+          const meteor = meteors[index];
+          if (!meteor) continue;
+          meteor.life += delta;
+          meteor.x += meteor.vx * delta;
+          meteor.y += meteor.vy * delta;
+          if (meteor.life > meteor.maxLife) {
+            meteors.splice(index, 1);
+            continue;
+          }
+          const fade = 1 - meteor.life / meteor.maxLife;
+          const tailX = meteor.x - meteor.vx * meteor.length;
+          const tailY = meteor.y - meteor.vy * meteor.length;
+          const trail = ctx.createLinearGradient(meteor.x, meteor.y, tailX, tailY);
+          trail.addColorStop(0, `rgba(255, 246, 226, ${0.85 * fade})`);
+          trail.addColorStop(0.4, `rgba(230, 192, 136, ${0.3 * fade})`);
+          trail.addColorStop(1, 'rgba(230, 192, 136, 0)');
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = trail;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(meteor.x, meteor.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+        }
+      }
+
+      // --- pointer lens ----------------------------------------------------
+      if (pointer.active && !reduceMotion) {
+        const lensSize = Math.max(width, height) * 0.5;
+        ctx.globalAlpha = 0.85;
+        ctx.drawImage(
+          lens,
+          pointer.tx * width - lensSize / 2,
+          pointer.ty * height - lensSize / 2,
+          lensSize,
+          lensSize,
+        );
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
     };
 
-    frame = requestAnimationFrame(render);
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+    window.addEventListener('pointermove', handlePointer, { passive: true });
+    window.addEventListener('pointerleave', handleLeave, { passive: true });
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver === 'function' && canvas.parentElement) {
+      observer = new ResizeObserver(resize);
+      observer.observe(canvas.parentElement);
+    }
+
+    raf = requestAnimationFrame(draw);
 
     return () => {
       running = false;
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', handlePointer);
+      window.removeEventListener('pointerleave', handleLeave);
+      window.removeEventListener('scroll', handleScroll);
       observer?.disconnect();
-      window.removeEventListener('pointermove', onPointerMove);
-      document.removeEventListener('visibilitychange', onVisibility);
+      spriteCache.clear();
+      flareCache.clear();
     };
-    // The loop owns its data through stateRef: it must not restart on every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      aria-hidden="true"
-      data-testid="sky-canvas"
-      className={className}
-    />
-  );
+  return <canvas ref={canvasRef} aria-hidden="true" className={className} />;
 }

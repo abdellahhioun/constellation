@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import TodayPanel from '../components/TodayPanel';
 import type { HabitsStore } from '../hooks/useHabits';
 import { greetingFor, longDate, plural, pluralDays } from '../lib/dates';
+import { hrefFor } from '../lib/router';
 
 interface SkyPageProps {
   store: HabitsStore;
@@ -12,6 +13,52 @@ function splitGreeting(greeting: string): [string, string] {
   const words = greeting.split(' ');
   if (words.length < 2) return [greeting, ''];
   return [words.slice(0, -1).join(' '), words[words.length - 1] ?? ''];
+}
+
+/** The engraved measuring rule that runs under the hero. */
+function TickRule() {
+  return (
+    <div aria-hidden="true" className="mt-8 flex h-4 items-end gap-[7px] sm:mt-10">
+      {Array.from({ length: 40 }, (_, index) => {
+        const tall = index % 5 === 0;
+        return (
+          <span
+            key={index}
+            className={tall ? 'w-px bg-gold/45' : 'w-px bg-parchment/15'}
+            style={{ height: tall ? 13 : 6 }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+interface FigureProps {
+  index: string;
+  label: string;
+  value: number;
+  suffix: string;
+}
+
+/** One engraved figure: a hairline, an index, a numeral big enough to read across a room. */
+function Figure({ index, label, value, suffix }: FigureProps) {
+  return (
+    <div className="relative flex-1 border-t border-hairline pt-3">
+      <span aria-hidden="true" className="absolute -top-px left-0 h-px w-8 bg-gold/70" />
+      <div className="flex items-baseline justify-between gap-3">
+        <dt className="label">{label}</dt>
+        <span aria-hidden="true" className="font-mono text-[9px] tracking-[0.2em] text-ash/40">
+          {index}
+        </span>
+      </div>
+      <dd className="mt-2.5 flex items-baseline gap-1.5">
+        <span className="numeral text-[clamp(38px,5vw,60px)] leading-none text-parchment">
+          {value.toString().padStart(2, '0')}
+        </span>
+        <span className="label pb-1 text-ash/55">{suffix}</span>
+      </dd>
+    </div>
+  );
 }
 
 export default function SkyPage({ store }: SkyPageProps) {
@@ -43,7 +90,7 @@ export default function SkyPage({ store }: SkyPageProps) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const { status, habits, today, timeZone } = store;
+  const { status, habits, today } = store;
   const total = habits.length;
   const lit = habits.filter((habit) => habit.streak.checkedToday).length;
   const best = habits.reduce((value, habit) => Math.max(value, habit.streak.current), 0);
@@ -58,111 +105,150 @@ export default function SkyPage({ store }: SkyPageProps) {
         : total === 0
           ? 'An empty sky. Name one habit and it becomes your first star.'
           : lit === 0
-            ? `None of your ${plural(total, 'star')} are lit yet tonight.`
+            ? total === 1
+              ? 'Your star is not lit yet tonight.'
+              : `None of your ${plural(total, 'star')} are lit yet tonight.`
             : lit === total
-              ? `All ${plural(total, 'star')} are lit. The sky is complete.`
-              : `${lit} of ${plural(total, 'star')} are lit tonight.`;
+              ? total === 1
+                ? 'Your star is lit. The sky is complete.'
+                : `All ${plural(total, 'star')} are lit. The sky is complete.`
+              : `${lit} of ${plural(total, 'star')} ${lit === 1 ? 'is' : 'are'} lit tonight.`;
+
+  const ticker = [
+    `${lit} of ${total} ${total === 1 ? 'star' : 'stars'} lit tonight`,
+    best > 0 ? `${pluralDays(best)} unbroken` : 'the first night is tonight',
+    `best ever ${pluralDays(longest)}`,
+    'an almanac of small promises',
+    'every night, one promise kept',
+  ];
 
   return (
     <div className="relative flex flex-1 flex-col">
-      {/* Plate caption: anchors the top of the sky so the page reads top to bottom. */}
-      <div className="flex items-start justify-between gap-6 px-5 pt-6 sm:px-8 sm:pt-9 lg:px-14 lg:pt-10">
-        <div className="fade-in flex items-center gap-3">
-          <span aria-hidden="true" className="h-px w-8 bg-gold/50 sm:w-12" />
-          <p className="label label-ink">
-            Fig. 01<span className="px-2 text-gold/60">—</span>
-            <span className="text-parchment/70">{today ? longDate(today) : 'Tonight’s sky'}</span>
-          </p>
-        </div>
-        <div className="hidden text-right sm:block">
-          <p className="label">Brightness = streak</p>
-          <p className="mt-2 font-display text-[12.5px] italic leading-none text-ash/55">
-            every habit is a star
-          </p>
-        </div>
+      {/* The spine of the plate, set down the far left edge on wide screens. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-40 hidden flex-col items-center gap-5 xl:flex"
+      >
+        <span className="h-16 w-px bg-linear-to-b from-transparent to-gold/40" />
+        <span className="rail">Constellation · tabula noctis · mmxxvi</span>
+        <span className="h-16 w-px bg-linear-to-t from-transparent to-gold/40" />
       </div>
 
-      <div className="min-h-[3svh] flex-1 sm:min-h-[8svh]" aria-hidden="true" />
+      <div className="grid flex-1 grid-cols-1 items-start gap-x-10 gap-y-12 pt-4 sm:pt-6 lg:grid-cols-[minmax(0,1fr)_minmax(354px,404px)] xl:gap-x-14">
+        <section className="relative flex min-w-0 flex-col justify-between pt-1 lg:min-h-[calc(100svh-9rem)] lg:pb-6 lg:pt-4 xl:pl-10">
+          <div>
+            <div className="fade-in flex items-center gap-3">
+              <span aria-hidden="true" className="h-px w-9 bg-gold/55 sm:w-14" />
+              <p className="label label-ink">
+                Fig. 01<span className="px-2 text-gold/60">/</span>
+                <span className="text-parchment/60">
+                  {today ? longDate(today) : 'Tonight’s sky'}
+                </span>
+              </p>
+            </div>
 
-      <div className="grid gap-8 px-5 pb-6 sm:px-8 sm:pb-8 lg:grid-cols-[minmax(0,1fr)_396px] lg:items-end lg:gap-16 lg:px-14 lg:pb-12">
-        <section className="rise-in max-w-[620px]">
-          <p className="label">
-            {timeZone ? `${timeZone.replace(/_/g, ' ')}` : 'Your sky'}
-            <span className="px-2 text-gold/50">/</span>
-            {status === 'ready' ? `${total} ${total === 1 ? 'star' : 'stars'}` : '—'}
-          </p>
+            {/* The one loud thing on the page. */}
+            <h1 className="display mt-6 sm:mt-8">
+              <span className="rise-in block text-[clamp(52px,9.6vw,138px)] leading-[0.8] tracking-[-0.05em] text-parchment">
+                {lead}
+              </span>
+              {tail ? (
+                <span className="rise-in-late block text-[clamp(52px,9.6vw,138px)] leading-[0.8] tracking-[-0.05em]">
+                  <span className="sheen italic">{tail}</span>
+                  <span aria-hidden="true" className="ml-3 align-top text-[0.26em] text-gold/70">
+                    ✳
+                  </span>
+                </span>
+              ) : null}
+            </h1>
 
-          <h2 className="mt-3 text-[31px] font-[400] leading-[0.98] tracking-[-0.03em] text-parchment sm:mt-5 sm:text-[clamp(42px,6.4vw,84px)] sm:leading-[0.92] sm:tracking-[-0.035em]">
-            <span className="display">{lead} </span>
-            <em className="display font-[400] text-gold-bright">{tail}</em>
-            <span className="text-gold">.</span>
-          </h2>
-
-          <p className="mt-3 max-w-[42ch] text-[14px] leading-[1.6] text-ash sm:mt-6 sm:text-[16px] sm:leading-[1.65]">
-            {summary}
-          </p>
-
-          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-7">
-            <button
-              type="button"
-              onClick={() => setComposerSignal((value) => value + 1)}
-              className="group inline-flex items-center gap-2.5 rounded-full border border-gold/40 bg-gold/[0.04] py-2 pl-3.5 pr-4 font-mono text-[10.5px] uppercase tracking-[0.16em] text-gold transition-[background-color,border-color,transform] duration-200 hover:-translate-y-px hover:border-gold/70 hover:bg-gold/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-night motion-reduce:hover:translate-y-0"
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3 w-3" fill="none">
-                <path
-                  d="M8 2.5v11M2.5 8h11"
-                  stroke="currentColor"
-                  strokeWidth="1.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-              New star
-            </button>
-            <p className="label text-ash/45">
-              or press{' '}
-              <kbd className="rounded-[4px] border border-hairline-strong px-1.5 py-0.5 font-mono text-[10px] normal-case tracking-normal text-parchment/70">
-                N
-              </kbd>
+            <p className="mt-5 max-w-[44ch] text-[14.5px] leading-[1.6] text-ash sm:mt-7 sm:text-[16px] sm:leading-[1.65]">
+              {summary}
             </p>
+
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 sm:mt-8">
+              <button
+                type="button"
+                onClick={() => setComposerSignal((value) => value + 1)}
+                className="group relative inline-flex items-center gap-2.5 overflow-hidden rounded-full border border-gold/45 bg-gold/[0.05] py-2.5 pl-4 pr-5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-gold transition-[background-color,border-color,transform] duration-200 hover:-translate-y-px hover:border-gold/80 hover:bg-gold/12 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-night motion-reduce:hover:translate-y-0"
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true" className="h-3 w-3" fill="none">
+                  <path
+                    d="M8 2.5v11M2.5 8h11"
+                    stroke="currentColor"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                New star
+              </button>
+
+              <p className="label text-ash/45">
+                or press{' '}
+                <kbd className="rounded-[4px] border border-hairline-strong px-1.5 py-0.5 font-mono text-[10px] normal-case tracking-normal text-parchment/70">
+                  N
+                </kbd>
+              </p>
+
+              <a
+                href={hrefFor('stats')}
+                className="label group hidden items-center gap-2 text-parchment/55 transition-colors hover:text-gold sm:inline-flex"
+              >
+                The record
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  →
+                </span>
+              </a>
+            </div>
+
+            <TickRule />
           </div>
 
-          {status === 'ready' && total > 0 && (
-            <dl className="mt-7 hidden flex-wrap items-stretch gap-y-5 border-t border-hairline pt-6 sm:mt-9 sm:flex">
-              <div className="pr-7 sm:pr-10">
-                <dt className="label">Lit tonight</dt>
-                <dd className="numeral mt-2.5 text-[32px] leading-none text-parchment sm:text-[38px]">
-                  {lit}
-                  <span className="text-ash/40">/{total}</span>
-                </dd>
-              </div>
-              <div className="border-l border-hairline px-7 sm:px-10">
-                <dt className="label">Best streak</dt>
-                <dd className="numeral mt-2.5 text-[32px] leading-none text-gold-bright sm:text-[38px]">
-                  {best}
-                  <span className="ml-1.5 font-sans text-[10px] uppercase tracking-[0.18em] text-ash/50">
-                    {pluralDays(best).split(' ')[1]}
-                  </span>
-                </dd>
-              </div>
-              <div className="border-l border-hairline pl-7 sm:pl-10">
-                <dt className="label">Longest ever</dt>
-                <dd className="numeral mt-2.5 text-[32px] leading-none text-parchment/80 sm:text-[38px]">
-                  {longest}
-                  <span className="ml-1.5 font-sans text-[10px] uppercase tracking-[0.18em] text-ash/50">
-                    {pluralDays(longest).split(' ')[1]}
-                  </span>
-                </dd>
-              </div>
+          {/* Figures sit on the horizon of the hero, not in a card. */}
+          {status === 'ready' && total > 0 ? (
+            <dl className="mt-10 flex flex-wrap gap-x-8 gap-y-6 sm:gap-x-12 lg:mt-0 lg:pb-14">
+              <Figure index="i" label="Lit tonight" value={lit} suffix={`of ${total}`} />
+              <Figure index="ii" label="Unbroken" value={best} suffix={pluralDays(best)} />
+              <Figure index="iii" label="Longest" value={longest} suffix={pluralDays(longest)} />
             </dl>
+          ) : (
+            <div className="mt-10 lg:mt-0" />
           )}
+
+          {/* The almanac line, recirculating along the bottom of the sky. */}
+          <div className="marquee mt-8 hidden border-t border-hairline pt-4 lg:block">
+            <div className="marquee-track">
+              {[0, 1].map((half) => (
+                <div key={half} className="marquee-group" aria-hidden={half === 1}>
+                  {ticker.map((item) => (
+                    <span key={item} className="flex items-center gap-6 whitespace-nowrap">
+                      <span className="display text-[15px] italic text-parchment/55">{item}</span>
+                      <span aria-hidden="true" className="text-[9px] text-gold/70">
+                        ✦
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
         </section>
 
-        <div className="rise-in-late lg:pb-1">
+        <aside className="fade-in flex w-full min-w-0 flex-col lg:sticky lg:top-6">
+          <div className="mb-3 flex items-center justify-between gap-4">
+            <p className="label text-parchment/60">
+              Plate ii <span className="px-1 text-gold/60">/</span> tonight
+            </p>
+            <p className="label text-ash/40">{total > 0 ? `${lit}/${total}` : '—'}</p>
+          </div>
           <TodayPanel
             status={status}
             habits={habits}
             today={today}
-            timeZone={timeZone}
+            timeZone={store.timeZone}
             error={store.error}
             notice={store.notice}
             pending={store.pending}
@@ -175,7 +261,7 @@ export default function SkyPage({ store }: SkyPageProps) {
             onDismissNotice={store.clearNotice}
             composerSignal={composerSignal}
           />
-        </div>
+        </aside>
       </div>
     </div>
   );
