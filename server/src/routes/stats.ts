@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { AppContext } from '../context.js';
 import { parseInstant, resolveTimeZone } from '../context.js';
 import * as repo from '../repo.js';
-import { computeStreak, longestRun } from '../lib/streaks.js';
-import { addDays, diffDays, eachDay, toLocalDate } from '../lib/time.js';
+import { buildHabitInsight, pickLongestStreak } from '../lib/insights.js';
+import { addDays, eachDay, toLocalDate } from '../lib/time.js';
 
 const statsSchema = {
   type: 'object',
@@ -36,49 +36,18 @@ export function registerStatsRoutes(app: FastifyInstance, ctx: AppContext): void
       count: counts.get(date) ?? 0,
     }));
 
-    const perHabit = habits.map((habit) => {
-      const dates = byHabit.get(habit.id) ?? [];
-      const streak = computeStreak(dates, today);
-      const history = longestRun(dates);
-      const trendDays = eachDay(addDays(today, -(TREND_DAYS - 1)), today);
-      const dateSet = new Set(dates);
-      const trend = trendDays.map((date) => ({ date, done: dateSet.has(date) ? 1 : 0 }));
+    const trendDays = eachDay(addDays(today, -(TREND_DAYS - 1)), today);
 
-      // 7-day rolling completion rate, so the chart reads as a trend and not a barcode.
-      const rolling = trend.map((_, index) => {
-        const slice = trend.slice(Math.max(0, index - ROLLING_WINDOW + 1), index + 1);
-        const hits = slice.reduce((sum, point) => sum + point.done, 0);
-        return { date: trend[index]?.date ?? today, value: hits / slice.length };
-      });
+    const perHabit = habits.map((habit) =>
+      buildHabitInsight(habit, byHabit.get(habit.id) ?? [], {
+        today,
+        from,
+        trendDays,
+        rollingWindow: ROLLING_WINDOW,
+      }),
+    );
 
-      return {
-        id: habit.id,
-        name: habit.name,
-        color: habit.color,
-        glyph: habit.glyph,
-        current: streak.current,
-        longest: Math.max(streak.longest, history.length),
-        total: dates.filter((date) => diffDays(from, date) >= 0).length,
-        completionRate: trendDays.length
-          ? trend.reduce((sum, point) => sum + point.done, 0) / trendDays.length
-          : 0,
-        trend,
-        rolling,
-      };
-    });
-
-    let best: { habitId: string | null; habitName: string | null; length: number; end: string | null } = {
-      habitId: null,
-      habitName: null,
-      length: 0,
-      end: null,
-    };
-    for (const habit of perHabit) {
-      const history = longestRun(byHabit.get(habit.id) ?? []);
-      if (history.length > best.length) {
-        best = { habitId: habit.id, habitName: habit.name, length: history.length, end: history.end };
-      }
-    }
+    const best = pickLongestStreak(habits, byHabit);
 
     const activeDays = heatmap.filter((day) => day.count > 0).length;
 
