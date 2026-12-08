@@ -36,6 +36,24 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(cors, { origin: true });
 
+  // A body-less DELETE with `content-type: application/json` is common (curl,
+  // fetch wrappers). Treat an empty payload as no body instead of erroring, and
+  // keep malformed JSON a 400 rather than a 500.
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => {
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (text.length === 0) {
+      done(null, undefined);
+      return;
+    }
+    try {
+      done(null, JSON.parse(text));
+    } catch {
+      const error = new Error('Malformed JSON body') as Error & { statusCode: number };
+      error.statusCode = 400;
+      done(error, undefined);
+    }
+  });
+
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof HttpError) {
       return reply.code(error.statusCode).send({
@@ -52,10 +70,15 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
         error: { code: 'INVALID_DATE', message: error.message },
       });
     }
-    const asError = error as { validation?: unknown; message?: string };
+    const asError = error as { validation?: unknown; message?: string; statusCode?: number };
     if (asError.validation) {
       return reply.code(400).send({
         error: { code: 'VALIDATION_ERROR', message: asError.message ?? 'Invalid request' },
+      });
+    }
+    if (asError.statusCode === 400) {
+      return reply.code(400).send({
+        error: { code: 'BAD_REQUEST', message: asError.message ?? 'Invalid request' },
       });
     }
     request.log.error({ err: error }, 'unhandled route error');

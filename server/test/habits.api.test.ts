@@ -146,6 +146,19 @@ describe('habits CRUD', () => {
     expect(orphans.n).toBe(0);
   });
 
+  it('accepts a DELETE that declares JSON but sends no body', async () => {
+    const { app } = await makeTestApp();
+    const habit = await createHabit(app, 'Quiet star');
+
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/habits/${habit.id}`,
+      headers: { 'content-type': 'application/json' },
+    });
+
+    expect(deleted.statusCode).toBe(204);
+  });
+
   it('rejects an unknown timezone instead of inventing a calendar', async () => {
     const { app } = await makeTestApp();
     const response = await app.inject({ method: 'GET', url: '/api/habits?tz=Mars/Olympus' });
