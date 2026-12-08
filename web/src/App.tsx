@@ -49,12 +49,7 @@ export default function App() {
         <SiteHeader route={route} today={store.today} timeZone={store.timeZone} />
 
         <main className="flex w-full flex-1 flex-col px-5 sm:px-8 lg:px-12">
-          <SkyPage
-            status={store.status}
-            habits={store.habits}
-            today={store.today}
-            timeZone={store.timeZone}
-          />
+          <SkyPage store={store} />
         </main>
       </div>
     </div>
