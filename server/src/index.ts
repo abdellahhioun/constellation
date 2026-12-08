@@ -11,9 +11,10 @@ const databaseFile =
 
 const db = createDb(databaseFile);
 
-if (process.env.SEED !== 'false' && listHabits(db, true).length === 0) {
+/** Demo data is opt-in: a real sky starts empty. Run with SEED=true for a filled sky. */
+if (process.env.SEED === 'true' && listHabits(db, true).length === 0) {
   seedIfEmpty(db);
-  console.log('[constellation] seeded starter habits');
+  console.log('[constellation] seeded demo habits (SEED=true)');
 }
 
 const app = await buildApp({ db, logger: true });

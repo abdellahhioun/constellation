@@ -42,6 +42,11 @@ export default function App() {
     if (store.lastToggled?.checked) setPulseId(store.lastToggled.habitId);
   }, [store.lastToggled]);
 
+  // The record is real data: reread it whenever the habit set changes or the page opens.
+  useEffect(() => {
+    if (route === 'stats') stats.reload();
+  }, [route, store.revision, stats.reload]);
+
   const handlePulseHandled = useCallback(() => setPulseId(null), []);
 
   return (

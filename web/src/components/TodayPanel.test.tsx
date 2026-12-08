@@ -34,6 +34,7 @@ const baseProps = {
   lastToggled: null,
   onToggle: () => {},
   onAdd: async () => true,
+  onDelete: () => {},
   onRetry: () => {},
   onDismissNotice: () => {},
 };
@@ -48,8 +49,8 @@ describe('TodayPanel', () => {
     );
 
     expect(screen.getByRole('heading', { name: /Sunday 10 March/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Meditate/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Read/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Meditate/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Read/ })).toBeInTheDocument();
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
   });
 
@@ -60,10 +61,10 @@ describe('TodayPanel', () => {
 
     render(<TodayPanel {...baseProps} habits={[meditate]} onToggle={onToggle} />);
 
-    await user.click(screen.getByRole('button', { name: /Meditate/ }));
+    await user.click(screen.getByRole('button', { name: /^Meditate/ }));
     expect(onToggle).toHaveBeenCalledTimes(1);
 
-    screen.getByRole('button', { name: /Meditate/ }).focus();
+    screen.getByRole('button', { name: /^Meditate/ }).focus();
     await user.keyboard('{Enter}');
     expect(onToggle).toHaveBeenCalledTimes(2);
 
@@ -80,10 +81,10 @@ describe('TodayPanel', () => {
       />,
     );
 
-    const first = screen.getByRole('button', { name: /Meditate/ });
+    const first = screen.getByRole('button', { name: /^Meditate/ });
     first.focus();
     await user.keyboard('{ArrowDown}');
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Read/ }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Read/ }));
     await user.keyboard('{ArrowUp}');
     expect(document.activeElement).toBe(first);
   });
@@ -136,5 +137,54 @@ describe('TodayPanel', () => {
     );
 
     expect(screen.getByText('Meditate checked. 6 days in a row.')).toBeInTheDocument();
+  });
+
+  it('asks before deleting, and Escape keeps the habit', async () => {
+    const onDelete = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TodayPanel
+        {...baseProps}
+        habits={[habit('1', 'Meditate', 6, true)]}
+        onDelete={onDelete}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remove Meditate' }));
+    expect(screen.getByText('Remove “Meditate”?')).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Remove “Meditate”?')).not.toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('puts focus on Keep, then deletes only on Remove', async () => {
+    const onDelete = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <TodayPanel
+        {...baseProps}
+        habits={[habit('1', 'Meditate', 6, true)]}
+        onDelete={onDelete}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remove Meditate' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep' }));
+
+    await user.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: '1', name: 'Meditate' }));
+  });
+
+  it('names the history that goes with a deleted habit', async () => {
+    const user = userEvent.setup();
+    render(
+      <TodayPanel {...baseProps} habits={[habit('1', 'Meditate', 6, true)]} onDelete={() => {}} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Remove Meditate' }));
+    expect(screen.getByText('6 days of history goes with it.')).toBeInTheDocument();
   });
 });

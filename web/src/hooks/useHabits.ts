@@ -14,10 +14,13 @@ export interface HabitsStore {
   pending: ReadonlySet<string>;
   creating: boolean;
   lastToggled: { habitId: string; name: string; checked: boolean } | null;
+  /** Bumped whenever the habit set changes, so derived views can refetch. */
+  revision: number;
   clearNotice: () => void;
   reload: () => void;
   toggle: (habit: Habit) => Promise<void>;
   addHabit: (name: string) => Promise<boolean>;
+  remove: (habit: Habit) => Promise<void>;
 }
 
 function optimistic(streak: StreakSummary, checked: boolean): StreakSummary {
@@ -46,8 +49,14 @@ export function useHabits(): HabitsStore {
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const [creating, setCreating] = useState(false);
   const [lastToggled, setLastToggled] = useState<HabitsStore['lastToggled']>(null);
+  const [revision, setRevision] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
   const mounted = useRef(true);
+  const habitsRef = useRef<Habit[]>([]);
+
+  useEffect(() => {
+    habitsRef.current = habits;
+  }, [habits]);
 
   useEffect(() => {
     mounted.current = true;
@@ -140,12 +149,47 @@ export function useHabits(): HabitsStore {
       setHabits((current) => [...current, response.habit].sort((a, b) => a.sortOrder - b.sortOrder));
       setToday(response.today);
       setTimeZone(response.timeZone);
+      setRevision((value) => value + 1);
       return true;
     } catch (cause) {
       setNotice(cause instanceof ApiError ? cause.message : 'Could not name that star.');
       return false;
     } finally {
       if (mounted.current) setCreating(false);
+    }
+  }, []);
+
+  /**
+   * Removes a habit and its whole history. The row disappears immediately; if the
+   * server refuses, it slides back to the exact place it came from.
+   */
+  const remove = useCallback(async (habit: Habit) => {
+    const index = habitsRef.current.findIndex((item) => item.id === habit.id);
+    setError(null);
+    setNotice(null);
+    setPending((current) => new Set(current).add(habit.id));
+    setHabits((current) => current.filter((item) => item.id !== habit.id));
+
+    try {
+      await api.deleteHabit(habit.id);
+      setRevision((value) => value + 1);
+      setNotice(`\u201c${habit.name}\u201d left the sky. Its history went with it.`);
+    } catch (cause) {
+      setHabits((current) => {
+        if (current.some((item) => item.id === habit.id)) return current;
+        const next = [...current];
+        next.splice(index < 0 ? next.length : index, 0, habit);
+        return next;
+      });
+      setNotice(
+        cause instanceof ApiError ? cause.message : 'That habit could not be removed. Nothing changed.',
+      );
+    } finally {
+      setPending((current) => {
+        const next = new Set(current);
+        next.delete(habit.id);
+        return next;
+      });
     }
   }, []);
 
@@ -159,9 +203,11 @@ export function useHabits(): HabitsStore {
     pending,
     creating,
     lastToggled,
+    revision,
     clearNotice,
     reload,
     toggle,
     addHabit,
+    remove,
   };
 }

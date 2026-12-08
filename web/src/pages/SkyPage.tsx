@@ -89,6 +89,7 @@ export default function SkyPage({ store }: SkyPageProps) {
             lastToggled={store.lastToggled}
             onToggle={(habit) => void store.toggle(habit)}
             onAdd={store.addHabit}
+            onDelete={(habit) => void store.remove(habit)}
             onRetry={store.reload}
             onDismissNotice={store.clearNotice}
           />

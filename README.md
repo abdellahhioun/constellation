@@ -25,8 +25,9 @@ pnpm dev          # api on :5174, web on :5173 (proxied /api)
 ```
 
 `pnpm dev` starts both packages in parallel. The database lives in
-`server/data/constellation.db` and is seeded with six starter habits on first
-run (`SEED=false` to skip).
+`server/data/constellation.db` and starts empty — every habit and check-in in it
+is yours. Demo data is opt-in: run `SEED=true pnpm dev` the very first time to
+get six starter habits (it only seeds an empty database).
 
 ## Scripts
 

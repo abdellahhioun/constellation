@@ -82,6 +82,13 @@ export const api = {
       },
     ),
 
+  /** Deletes the habit and, by cascade, every check-in attached to it. */
+  deleteHabit: (habitId: string, signal?: AbortSignal) =>
+    request<void>(`/api/habits/${encodeURIComponent(habitId)}`, {
+      method: 'DELETE',
+      signal,
+    }),
+
   checkIn: (habitId: string, signal?: AbortSignal) =>
     request<CheckInResponse>(`/api/habits/${encodeURIComponent(habitId)}/checkins`, {
       method: 'POST',

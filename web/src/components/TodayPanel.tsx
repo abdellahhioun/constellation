@@ -14,6 +14,7 @@ interface TodayPanelProps {
   lastToggled: { habitId: string; name: string; checked: boolean } | null;
   onToggle: (habit: Habit) => void;
   onAdd: (name: string) => Promise<boolean>;
+  onDelete: (habit: Habit) => void | Promise<void>;
   onRetry: () => void;
   onDismissNotice: () => void;
 }
@@ -91,12 +92,15 @@ export default function TodayPanel({
   lastToggled,
   onToggle,
   onAdd,
+  onDelete,
   onRetry,
   onDismissNotice,
 }: TodayPanelProps) {
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const keepRef = useRef<HTMLButtonElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const done = habits.filter((habit) => habit.streak.checkedToday).length;
@@ -115,6 +119,11 @@ export default function TodayPanel({
   useEffect(() => {
     if (adding) inputRef.current?.focus();
   }, [adding]);
+
+  // The safe choice takes focus when the confirm opens, so Enter never deletes by accident.
+  useEffect(() => {
+    if (confirmId) keepRef.current?.focus();
+  }, [confirmId]);
 
   const move = useCallback((habitId: string, direction: 1 | -1) => {
     const ids = [...rowRefs.current.keys()];
@@ -208,7 +217,54 @@ export default function TodayPanel({
               const checked = habit.streak.checkedToday;
               const isPending = pending.has(habit.id);
               return (
-                <li key={habit.id}>
+                <li key={habit.id} className="group">
+                  {confirmId === habit.id && (
+                    <div
+                      role="group"
+                      aria-label={`Remove ${habit.name}`}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape') setConfirmId(null);
+                      }}
+                      className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[14px] border border-rose/35 bg-rose/[0.07] px-3 py-2.5"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] leading-tight text-parchment">
+                          Remove “{habit.name}”?
+                        </span>
+                        <span className="mt-0.5 block text-[11px] tracking-[0.02em] text-ash">
+                          {habit.streak.longest > 0
+                            ? `${pluralDays(habit.streak.longest)} of history goes with it.`
+                            : 'No history to lose.'}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          ref={keepRef}
+                          type="button"
+                          onClick={() => setConfirmId(null)}
+                          className="rounded-full border border-hairline px-3 py-1.5 text-[11.5px] text-parchment transition-colors duration-150 hover:bg-white/5 focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:outline-none"
+                        >
+                          Keep
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmId(null);
+                            void onDelete(habit);
+                          }}
+                          className="rounded-full border border-rose/50 bg-rose/15 px-3 py-1.5 text-[11.5px] font-medium text-rose transition-colors duration-150 hover:bg-rose/25 focus-visible:ring-2 focus-visible:ring-rose/70 focus-visible:outline-none"
+                        >
+                          Remove
+                        </button>
+                      </span>
+                    </div>
+                  )}
+                  <div
+                    data-checked={checked}
+                    className={`${
+                      confirmId === habit.id ? 'hidden' : 'flex'
+                    } items-center gap-0.5 rounded-[14px] border border-transparent transition-[background-color,border-color] duration-150 ease-out hover:border-hairline hover:bg-white/[0.04] focus-within:border-hairline data-[checked=true]:border-white/[0.07] data-[checked=true]:bg-white/[0.025]`}
+                  >
                   <button
                     ref={(node) => {
                       if (node) rowRefs.current.set(habit.id, node);
@@ -227,7 +283,7 @@ export default function TodayPanel({
                         move(habit.id, -1);
                       }
                     }}
-                    className="group flex w-full items-center gap-3 rounded-[14px] border border-transparent px-3 py-2.5 text-left transition-[background-color,border-color,transform] duration-150 ease-out hover:border-hairline hover:bg-white/[0.04] active:scale-[0.995] data-[checked=true]:border-white/[0.07] data-[checked=true]:bg-white/[0.025]"
+                    className="flex w-full items-center gap-3 rounded-[14px] px-3 py-2.5 text-left transition-transform duration-150 ease-out active:scale-[0.995]"
                   >
                     <Ring habit={habit} done={checked} />
                     <span className="min-w-0 flex-1">
@@ -260,6 +316,27 @@ export default function TodayPanel({
                       />
                     )}
                   </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmId(habit.id)}
+                      aria-label={`Remove ${habit.name}`}
+                      title={`Remove ${habit.name}`}
+                      className="mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ash/60 transition-[opacity,color,background-color] duration-150 ease-out hover:bg-white/5 hover:text-rose focus-visible:text-parchment focus-visible:ring-2 focus-visible:ring-gold/70 focus-visible:outline-none group-hover:text-ash max-md:text-ash/80 md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
+                    >
+                      <svg
+                        viewBox="0 0 16 16"
+                        className="h-3.5 w-3.5"
+                        aria-hidden="true"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.4"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M3 4.5h10M6.5 4.5V3.2h3v1.3M4.4 4.5l.5 8.1h6.2l.5-8.1M6.6 6.8v3.6M9.4 6.8v3.6" />
+                      </svg>
+                    </button>
+                  </div>
                 </li>
               );
             })}
