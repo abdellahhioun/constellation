@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background: #05070f;
+    -webkit-font-smoothing: antialiased;
+  }
+}
