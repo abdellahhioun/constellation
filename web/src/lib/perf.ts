@@ -78,6 +78,7 @@ export interface ConstellationPerfApi {
   perf: (durationMs?: number) => Promise<PerfStats>;
   starCount: () => number;
   setStars: (count: number) => void;
+  stars: () => Array<{ id: string; x: number; y: number; brightness: number; radius: number }>;
 }
 
 declare global {
@@ -97,11 +98,13 @@ export function starsFromQuery(search: string): number | null {
 export function installPerfHooks(handlers: {
   starCount: () => number;
   setStars: (count: number) => void;
+  stars?: () => Array<{ id: string; x: number; y: number; brightness: number; radius: number }>;
 }): void {
   if (typeof window === 'undefined') return;
   window.__constellation = {
     perf: measureFps,
     starCount: handlers.starCount,
     setStars: handlers.setStars,
+    stars: handlers.stars ?? (() => []),
   };
 }

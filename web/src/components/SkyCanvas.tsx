@@ -38,14 +38,20 @@ function buildSprite(color: string): HTMLCanvasElement {
 
   const half = SPRITE_SIZE / 2;
   const gradient = ctx.createRadialGradient(half, half, 0, half, half, half);
-  gradient.addColorStop(0, rgba('#ffffff', 0.95));
-  gradient.addColorStop(0.12, rgba(color, 1));
-  gradient.addColorStop(0.32, rgba(color, 0.5));
-  gradient.addColorStop(0.62, rgba(color, 0.12));
+  gradient.addColorStop(0, rgba('#ffffff', 1));
+  gradient.addColorStop(0.16, rgba(color, 0.95));
+  gradient.addColorStop(0.42, rgba(color, 0.34));
+  gradient.addColorStop(0.74, rgba(color, 0.08));
   gradient.addColorStop(1, rgba(color, 0));
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.arc(half, half, half, 0, Math.PI * 2);
+  ctx.fill();
+
+  // A solid core keeps the star crisp instead of fuzzy.
+  ctx.fillStyle = rgba('#ffffff', 0.9);
+  ctx.beginPath();
+  ctx.arc(half, half, half * 0.085, 0, Math.PI * 2);
   ctx.fill();
 
   return sprite;
@@ -254,10 +260,10 @@ export default function SkyCanvas({
           state.sprites.set(star.color, sprite);
         }
 
-        const depth = 0.55 + star.brightness * 0.9;
-        const wobble = reduceMotion ? 1 : 0.76 + Math.sin(time * 0.55 + star.phase) * 0.24;
-        const alpha = Math.min(1, 0.12 + star.brightness * 0.88) * wobble;
-        const size = star.radius * 7.2 * depth * (0.96 + wobble * 0.06);
+        const depth = 0.6 + star.brightness * 0.9;
+        const wobble = reduceMotion ? 1 : 0.8 + Math.sin(time * 0.55 + star.phase) * 0.2;
+        const alpha = Math.min(1, 0.3 + star.brightness * 0.8) * wobble;
+        const size = star.radius * 8.6 * depth * (0.96 + wobble * 0.06);
         const x = star.x * width + state.parallaxX * depth * 0.18;
         const y = star.y * height + state.parallaxY * depth * 0.18;
 

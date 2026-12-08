@@ -10,7 +10,7 @@
  * Used because the in-app preview browser cannot launch on this machine.
  */
 import { spawn } from 'node:child_process';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -237,7 +237,9 @@ async function main() {
     await sleep(wait);
 
     if (mode === 'eval') {
-      const expression = positional[2];
+      const expression = flags['expr-file']
+        ? readFileSync(String(flags['expr-file']), 'utf8')
+        : positional[2];
       if (!expression) throw new Error('eval needs an expression');
       const value = await evaluate(page.cdp, expression);
       console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));

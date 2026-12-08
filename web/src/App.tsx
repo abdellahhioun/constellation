@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import SkyCanvas from './components/SkyCanvas';
 import SiteHeader from './components/SiteHeader';
 import SkyPage from './pages/SkyPage';
+import StatsPage from './pages/StatsPage';
 import { useHabits } from './hooks/useHabits';
+import { useStats } from './hooks/useStats';
 import { useRoute } from './lib/router';
 import { buildConstellations, buildStars } from './lib/sky';
 import { installPerfHooks, starsFromQuery } from './lib/perf';
@@ -14,6 +16,7 @@ const initialExtraStars = starsFromQuery(
 export default function App() {
   const { route } = useRoute();
   const store = useHabits();
+  const stats = useStats(182);
   const [extraStars, setExtraStars] = useState(initialExtraStars ?? 0);
   const [pulseId, setPulseId] = useState<string | null>(null);
 
@@ -24,6 +27,14 @@ export default function App() {
     installPerfHooks({
       starCount: () => stars.length,
       setStars: setExtraStars,
+      stars: () =>
+        stars.map((star) => ({
+          id: star.id,
+          x: star.x,
+          y: star.y,
+          brightness: star.brightness,
+          radius: star.radius,
+        })),
     });
   }, [stars.length]);
 
@@ -45,11 +56,18 @@ export default function App() {
         />
       </div>
 
+      {route === 'stats' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 bg-[rgba(7,7,15,0.78)] backdrop-blur-[1px]"
+        />
+      )}
+
       <div className="relative z-10 flex min-h-[100svh] flex-1 flex-col">
         <SiteHeader route={route} today={store.today} timeZone={store.timeZone} />
 
         <main className="flex w-full flex-1 flex-col px-5 sm:px-8 lg:px-12">
-          <SkyPage store={store} />
+          {route === 'stats' ? <StatsPage stats={stats} /> : <SkyPage store={store} />}
         </main>
       </div>
     </div>

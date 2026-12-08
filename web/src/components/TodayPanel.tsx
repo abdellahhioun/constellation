@@ -200,7 +200,10 @@ export default function TodayPanel({
         )}
 
         {status === 'ready' && total > 0 && (
-          <ul className="space-y-1" aria-label="Today's habits">
+          <ul
+            className="max-h-[46svh] space-y-1 overflow-y-auto pr-0.5 lg:max-h-[34svh]"
+            aria-label="Today's habits"
+          >
             {habits.map((habit) => {
               const checked = habit.streak.checkedToday;
               const isPending = pending.has(habit.id);

@@ -23,7 +23,7 @@ export default function SkyPage({ store }: SkyPageProps) {
 
   return (
     <div className="flex flex-1 flex-col">
-      <div className="min-h-[24svh] flex-1" aria-hidden="true" />
+      <div className="min-h-[14svh] flex-1" aria-hidden="true" />
 
       <div className="grid gap-6 pb-4 md:pb-8 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end lg:gap-14 lg:pb-12">
         <section className="rise-in max-w-[560px]">
@@ -76,7 +76,7 @@ export default function SkyPage({ store }: SkyPageProps) {
           )}
         </section>
 
-        <div className="lg:sticky lg:bottom-12">
+        <div className="mx-auto w-full min-w-0 max-w-[560px] lg:mx-0 lg:max-w-none">
           <TodayPanel
             status={status}
             habits={habits}
