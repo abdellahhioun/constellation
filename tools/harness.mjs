@@ -19,6 +19,11 @@ const PORT = Number(process.env.CHROME_PORT ?? 19222);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Every CDP-admin call is bounded, same rule as the app: never hang on a socket. */
+const CDP_TIMEOUT_MS = 10_000;
+const cdpFetch = (url, init = {}) =>
+  fetch(url, { ...init, signal: AbortSignal.timeout(CDP_TIMEOUT_MS) });
+
 function parseArgs(argv) {
   const positional = [];
   const flags = {};
@@ -105,7 +110,7 @@ async function launchChrome() {
 
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
-      const response = await fetch(`http://127.0.0.1:${PORT}/json/version`);
+      const response = await cdpFetch(`http://127.0.0.1:${PORT}/json/version`);
       if (response.ok) break;
     } catch {
       /* not up yet */
@@ -129,7 +134,9 @@ async function launchChrome() {
 }
 
 async function openPage(url, width, height) {
-  const response = await fetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, { method: 'PUT' });
+  const response = await cdpFetch(`http://127.0.0.1:${PORT}/json/new?about:blank`, {
+    method: 'PUT',
+  });
   if (!response.ok) throw new Error(`could not create target: ${response.status}`);
   const target = await response.json();
 
@@ -220,7 +227,7 @@ async function main() {
         );
         rows.push({ value, ...stats });
         page.cdp.close();
-        await fetch(`http://127.0.0.1:${PORT}/json/close/${page.targetId}`);
+        await cdpFetch(`http://127.0.0.1:${PORT}/json/close/${page.targetId}`);
       }
 
       const header = ['count', 'fps', 'p95FrameMs', 'longTasks', 'drawn'];
@@ -271,7 +278,7 @@ async function main() {
     const errors = pageErrors(page.cdp);
     if (errors.length > 0) console.error(`page errors:\n${errors.join('\n')}`);
     page.cdp.close();
-    await fetch(`http://127.0.0.1:${PORT}/json/close/${page.targetId}`);
+    await cdpFetch(`http://127.0.0.1:${PORT}/json/close/${page.targetId}`);
   } finally {
     await chrome.stop();
   }
